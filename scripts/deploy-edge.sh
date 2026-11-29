@@ -8,18 +8,46 @@ EDGE_HOST="${EDGE_HOST:-45.125.16.205}"
 EDGE_USER="${EDGE_USER:-root}"
 EDGE_KEY="${EDGE_KEY:-/root/.ssh/kcan-edge}"
 SHA="$(git -C /var/www/vita-plan-v2 rev-parse HEAD)"
+SSH_OPTS=(-i "$EDGE_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+  -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
 
-ssh -i "$EDGE_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-  "$EDGE_USER@$EDGE_HOST" \
-  "set -e; cd /var/www/vita-plan-v2; git fetch --depth 1 origin '$SHA'; git reset --hard '$SHA'; chown -R www-data:www-data /var/www/vita-plan-v2; echo EDGE_DEPLOY_OK $SHA"
+deployed=0
+for attempt in 1 2 3; do
+  if ssh "${SSH_OPTS[@]}" "$EDGE_USER@$EDGE_HOST" \
+    "set -e; cd /var/www/vita-plan-v2; git fetch --depth 1 origin '$SHA'; git reset --hard '$SHA'; chown -R www-data:www-data /var/www/vita-plan-v2; echo EDGE_DEPLOY_OK $SHA"; then
+    deployed=1
+    break
+  fi
+  echo "edge deploy attempt $attempt failed; retrying..." >&2
+  sleep 5
+done
+[ "$deployed" = 1 ] || { echo "EDGE_DEPLOY_FAILED" >&2; exit 1; }
 
 # /piano is a standalone static app outside the main repo; keep it in sync too.
-rsync -az --delete --chown=www-data:www-data \
-  -e "ssh -i $EDGE_KEY -o BatchMode=yes -o StrictHostKeyChecking=accept-new" \
-  /var/www/piano/ "$EDGE_USER@$EDGE_HOST:/var/www/piano/"
+# It must not fail the main site deploy if the separate rsync connection drops.
+piano_synced=0
+for attempt in 1 2 3; do
+  if rsync -az --delete --chown=www-data:www-data \
+    -e "ssh ${SSH_OPTS[*]}" \
+    /var/www/piano/ "$EDGE_USER@$EDGE_HOST:/var/www/piano/"; then
+    piano_synced=1
+    break
+  fi
+  echo "/piano sync attempt $attempt failed; retrying..." >&2
+  sleep 5
+done
+[ "$piano_synced" = 1 ] || echo "WARN: /piano sync failed; main site deploy continues" >&2
 
 # Smoke test through the edge without relying on public DNS.
-curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" https://kcan.cc/ >/dev/null
-curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" \
-  https://kcan.cc/soundfonts/MusyngKite/church_organ-mp3.js >/dev/null
-echo EDGE_SMOKE_OK
+for attempt in 1 2 3; do
+  if curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" https://kcan.cc/ >/dev/null &&
+     curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" \
+       https://kcan.cc/soundfonts/MusyngKite/church_organ-mp3.js >/dev/null; then
+    echo EDGE_SMOKE_OK
+    exit 0
+  fi
+  echo "edge smoke attempt $attempt failed; retrying..." >&2
+  sleep 5
+done
+echo "EDGE_SMOKE_FAILED" >&2
+exit 1

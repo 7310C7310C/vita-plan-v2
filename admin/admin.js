@@ -375,6 +375,63 @@ function addPendingChange(type, description, details, dedupKey) {
     idb.putState('pending_image_ops', appState.pendingImageOps).catch(() => {});
 }
 
+/* 把工作副本连同编辑基准内容一起持久化；刷新页面后可恢复未发布的编辑 */
+function persistWorkingState() {
+    if (!appState.workingSongsData || !idb.db) return;
+    idb.putState('working_state', {
+        base: {
+            songs: JSON.stringify(appState.originalSongsData),
+            script: appState.originalScriptJs || '',
+            index: appState.originalIndexHtml || ''
+        },
+        songs: appState.workingSongsData,
+        script: appState.workingScriptJs,
+        index: appState.workingIndexHtml,
+        christmasTheme: !!appState.christmasTheme
+    }).catch(() => {});
+}
+
+/* 刷新后恢复工作副本；线上文件已变化则丢弃本地未发布编辑，避免覆盖远程 */
+async function restoreWorkingState() {
+    const saved = await idb.getState('working_state').catch(() => null);
+    if (!saved || !saved.songs) return;
+    const pending = await idb.getState('pending_changes').catch(() => null);
+    if (!pending || !pending.length) {
+        await idb.putState('working_state', null).catch(() => {});
+        return;
+    }
+    const base = saved.base || {};
+    const fresh = base.songs === JSON.stringify(appState.originalSongsData) &&
+                  base.script === (appState.originalScriptJs || '') &&
+                  base.index === (appState.originalIndexHtml || '');
+    if (!fresh) {
+        appState.pendingChanges = [];
+        appState.pendingImageOps = [];
+        await idb.putState('pending_changes', []).catch(() => {});
+        await idb.putState('pending_image_ops', []).catch(() => {});
+        await idb.putState('working_state', null).catch(() => {});
+        await idb.clearImages().catch(() => {});
+        showToast('线上数据已更新，未发布的本地更改已失效，请重新编辑', 'error');
+        return;
+    }
+    appState.workingSongsData = saved.songs;
+    if (typeof saved.script === 'string') appState.workingScriptJs = saved.script;
+    if (typeof saved.index === 'string') appState.workingIndexHtml = saved.index;
+    appState.christmasTheme = !!saved.christmasTheme;
+    showToast('已恢复未发布的本地更改', '');
+}
+
+/* 发布前确认待发布记录背后确实有数据差异，避免刷新丢稿后发出空提交 */
+function hasWorkingDiff() {
+    if (!appState.workingSongsData || !appState.originalSongsData) return false;
+    const origTheme = (appState.originalIndexHtml || '').includes('christmas-theme');
+    return JSON.stringify(appState.workingSongsData) !== JSON.stringify(appState.originalSongsData) ||
+        (appState.workingIndexHtml || '') !== (appState.originalIndexHtml || '') ||
+        (appState.workingScriptJs || '') !== (appState.originalScriptJs || '') ||
+        !!appState.christmasTheme !== origTheme ||
+        appState.pendingImageOps.length > 0;
+}
+
 async function clearPendingChanges() {
     // 恢复所有工作数据到原始状态
     if (appState.originalSongsData) {
@@ -395,6 +452,7 @@ async function clearPendingChanges() {
     updatePendingUI();
     await idb.putState('pending_changes', []).catch(() => {});
     await idb.putState('pending_image_ops', []).catch(() => {});
+    await idb.putState('working_state', null).catch(() => {});
     await idb.clearImages().catch(() => {});
     // 刷新仪表盘以恢复原有显示
     const dashView = $('dashboardView');
@@ -435,6 +493,7 @@ function updatePendingUI() {
             </div>`;
         }).join('');
     }
+    persistWorkingState();
 }
 
 // ==================== 图片处理 ====================
@@ -677,7 +736,8 @@ async function loadAllData() {
         // 隐藏加载遮罩
         const overlay = document.getElementById('mainLoadingOverlay');
         if (overlay) overlay.style.display = 'none';
-        // 恢复待发布更改
+        // 先恢复工作副本，再恢复待发布更改描述
+        await restoreWorkingState();
         await loadPendingFromIDB();
         renderDashboard();
     } catch (e) {
@@ -2665,6 +2725,10 @@ function showRollbackModal() {
 async function doPublish() {
     if (appState.pendingChanges.length === 0) {
         showToast('没有待发布的更改', '');
+        return;
+    }
+    if (!hasWorkingDiff()) {
+        showToast('待发布更改已失效（可能因页面刷新丢失），请重新编辑后再发布', 'error');
         return;
     }
 
