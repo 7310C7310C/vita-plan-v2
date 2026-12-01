@@ -31,6 +31,16 @@ jobs:
         run: python3 scripts/check_soundfont_range.py
       - name: Validate AGENTS.md indicator-only
         run: python3 scripts/check_agents.py
+      - name: Validate static base tag
+        run: |
+          # <base> 必须是静态标签：若用 document.write 注入，浏览器预加载
+          # 扫描器会先按路由路径请求 /jt/assets/...，每个深链接浪费 8 个请求。
+          grep -q '<base href="/">' index.html
+          grep -q '<base href="/">' 404.html
+          if grep -q "document.write('<base" index.html 404.html; then
+            echo "base tag must be static, not document.write" >&2
+            exit 1
+          fi
       - name: JS syntax
         run: |
           for f in assets/js/v2-ui.js assets/js/v2-cache.js assets/js/score-format.js assets/js/script.js assets/player/*.js admin/admin.js; do

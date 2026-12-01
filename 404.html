@@ -2,7 +2,8 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <script>(function(){var b=location.pathname.indexOf('/vita-plan-v2/')===0?'/vita-plan-v2/':'/';document.write('<base href="'+b+'">');})();</script>
+    <base href="/">
+    <script>(function(){if(location.pathname.indexOf('/vita-plan-v2/')===0){var b=document.querySelector('base');if(b)b.setAttribute('href','/vita-plan-v2/');}})();</script>
     <script>/* 关闭自动缓存：清掉旧 Service Worker 与本站 CacheStorage，曲目数据每次走网络。
        只处理本应用前缀，避免影响 /piano 等其它应用的缓存。 */
     (function(){
