@@ -105,6 +105,21 @@ def css_value(page, locator, expr: str, tries: int = 20) -> str:
     return value
 
 
+def touch_swipe(page, x: float, y0: float, y1: float, steps: int = 12) -> None:
+    """Real touch swipe via CDP (native scrolling in Chromium)."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y0}]})
+    for i in range(1, steps + 1):
+        cdp.send("Input.dispatchTouchEvent", {
+            "type": "touchMove",
+            "touchPoints": [{"x": x, "y": y0 + (y1 - y0) * i / steps}],
+        })
+        page.wait_for_timeout(8)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(450)
+    cdp.detach()
+
+
 def open_score(browser, path: str, width: int = 1280):
     ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
     page = ctx.new_page()
@@ -1104,6 +1119,94 @@ def main() -> int:
         if errs:
             fail("image-score bar page errors: " + " | ".join(errs[:3]))
         ctx.close()
+
+        # 图片谱查看器：打开时锁住背后列表，第一次上滑就滚谱面（不能先滚背景）；
+        # 关闭后解除锁定。iOS Safari 会把滑动交给背后可滚动页面，故必须锁文档。
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 500}, is_mobile=True, has_touch=True,
+            device_scale_factor=2, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + "lc/016", wait_until="load", timeout=60000)
+        page.wait_for_function(
+            "() => { const i = document.getElementById('sheet-image');"
+            " return !!(i && i.complete && i.naturalWidth > 0); }",
+            timeout=20000)
+        page.wait_for_timeout(200)
+        locked = page.evaluate("""() => ({
+          y: window.scrollY,
+          bodyPos: getComputedStyle(document.body).position,
+          htmlOverflow: getComputedStyle(document.documentElement).overflow,
+          vcTop: document.querySelector('.viewer-content').scrollTop })""")
+        if locked["y"] != 0 or locked["bodyPos"] != "fixed" or locked["htmlOverflow"] != "hidden":
+            fail(f"image viewer: page behind must be scroll-locked on open, got {locked}")
+        touch_swipe(page, 195, 420, 180)
+        after = page.evaluate("""() => ({
+          y: window.scrollY,
+          vcTop: document.querySelector('.viewer-content').scrollTop })""")
+        if after["y"] != 0:
+            fail(f"image viewer: swipe must not scroll the page behind, got {after}")
+        if after["vcTop"] <= 0:
+            fail(f"image viewer: the first swipe should scroll the score, got {after}")
+        page.click("#close-viewer")
+        page.wait_for_timeout(500)
+        unlocked = page.evaluate("""() => ({
+          bodyPos: getComputedStyle(document.body).position,
+          htmlCls: document.documentElement.classList.contains('v2-viewer-open'),
+          bodyCls: document.body.classList.contains('v2-viewer-open') })""")
+        if unlocked["bodyPos"] == "fixed" or unlocked["htmlCls"] or unlocked["bodyCls"]:
+            fail(f"image viewer: scroll lock must be released on close, got {unlocked}")
+        ctx.close()
+
+        # 从列表中部打开图片谱再关闭：列表滚动位置应保留
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+            device_scale_factor=2, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + "lc", wait_until="load", timeout=60000)
+        page.wait_for_selector("#songsContainer .song-item", state="attached", timeout=20000)
+        page.wait_for_timeout(400)
+        page.evaluate("window.scrollTo(0, 400)")
+        page.wait_for_timeout(200)
+        idx = page.evaluate("""() => [...document.querySelectorAll('#songsContainer .song-item')]
+          .findIndex(e => { const r = e.getBoundingClientRect(); return r.top > 100 && r.bottom < 700; })""")
+        if idx < 0:
+            fail("image viewer: no visible song item to open at scroll 400")
+        else:
+            page.evaluate("(i) => document.querySelectorAll('#songsContainer .song-item')[i].click()", idx)
+            page.wait_for_timeout(800)
+            page.evaluate("document.getElementById('close-viewer').click()")
+            page.wait_for_timeout(600)
+            restored = page.evaluate("window.scrollY")
+            if abs(restored - 400) > 2:
+                fail(f"image viewer: list scroll position should be restored, got {restored}")
+        ctx.close()
+
+        # WebKit/Safari 引擎（本机有 WebKit 时）：关闭查看器后列表位置不能被
+        # showCategory 的 scrollTo(0,0) 或浏览器原生 history 恢复覆盖。
+        try:
+            wk_browser = p.webkit.launch()
+        except Exception:
+            wk_browser = None
+        if wk_browser is not None:
+            ctx = wk_browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+            page = ctx.new_page()
+            page.goto(BASE + "lc", wait_until="load", timeout=60000)
+            page.wait_for_selector("#songsContainer .song-item", state="attached", timeout=20000)
+            page.wait_for_timeout(400)
+            page.evaluate("window.scrollTo(0, 500)")
+            page.wait_for_timeout(200)
+            page.evaluate("document.querySelectorAll('#songsContainer .song-item')[2].click()")
+            page.wait_for_function(
+                "() => getComputedStyle(document.getElementById('viewer-view')).display === 'flex'",
+                timeout=10000)
+            page.wait_for_timeout(500)
+            page.click("#close-viewer")
+            page.wait_for_timeout(1000)
+            wk_restored = page.evaluate("window.scrollY")
+            if abs(wk_restored - 500) > 2:
+                fail(f"image viewer (webkit): list scroll should be restored, got {wk_restored}")
+            ctx.close()
+            wk_browser.close()
 
         # 版本没有 JSON 的模式：把 versionScore 临时置空，点「吉他」应回落图片谱
         ctx, page, frame, errs = open_score(browser, "cl/002")

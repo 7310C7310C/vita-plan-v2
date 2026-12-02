@@ -528,8 +528,47 @@ function v2Push(url, view) {
 function v2Replace(url, view) {
     history.replaceState({v2: true, view: view, depth: v2Depth()}, '', url);
 }
+let v2ViewerScrollY = 0, v2ViewerScrollLocked = false;
+let v2ViewerRestoreY = null, v2ViewerRestoreTimer = 0;
+/* 查看器打开时锁住背后的曲目列表。iOS Safari 会把固定层上的滑动手势交给背后
+   可滚动的文档，导致第一下只滚背景、第二下才滚谱面；body 固定 + html 隐藏
+   溢出可让所有滑动都落在 .viewer-content 里。关闭时恢复原来的列表位置。 */
+function setViewerScrollLock(lock) {
+    lock = !!lock;
+    if (lock === v2ViewerScrollLocked) return;
+    v2ViewerScrollLocked = lock;
+    if (lock) {
+        v2ViewerRestoreY = null;   /* 重新进谱：取消尚未执行的恢复 */
+        if (v2ViewerRestoreTimer){ clearTimeout(v2ViewerRestoreTimer); v2ViewerRestoreTimer = 0; }
+        v2ViewerScrollY = window.scrollY || 0;
+        document.documentElement.classList.add('v2-viewer-open');
+        document.body.classList.add('v2-viewer-open');
+        document.body.style.top = `-${v2ViewerScrollY}px`;
+    } else {
+        v2ViewerRestoreY = v2ViewerScrollY;
+        document.documentElement.classList.remove('v2-viewer-open');
+        document.body.classList.remove('v2-viewer-open');
+        document.body.style.top = '';
+    }
+}
+/* 关闭查看器后，等目标列表/路由渲染完再恢复位置。
+   关闭会触发 history.back→popstate→showCategory（其内有 scrollTo(0,0)），
+   恢复放在 syncViewFromUrl 末尾；WebKit 还会在 popstate 处理完后执行浏览器
+   自己的 history 滚动恢复，所以同一事件循环末尾再补一次（不是延时抢时序）。 */
+function restoreViewerScroll() {
+    if (v2ViewerRestoreY === null) return;
+    window.scrollTo(0, v2ViewerRestoreY);
+    if (v2ViewerRestoreTimer) clearTimeout(v2ViewerRestoreTimer);
+    v2ViewerRestoreTimer = setTimeout(function(){
+        v2ViewerRestoreTimer = 0;
+        const y = v2ViewerRestoreY;
+        v2ViewerRestoreY = null;
+        if (y !== null) window.scrollTo(0, y);
+    }, 0);
+}
 function v2CloseViewerUI() {
     if (window.VP2UI) VP2UI.leave();
+    setViewerScrollLock(false);
     viewerView.style.display = 'none';
     doodleCanvas.style.display = 'none';
     loadingOverlay.style.display = 'none';
@@ -547,6 +586,7 @@ function showHomeView() {
     currentState.openedFrom = null;
     currentState.isSearchActive = false;
     document.title = '复活计划乐队';
+    restoreViewerScroll();
 }
 /* 页内返回：优先用浏览器 back 收回本 app 推入的历史；深链进入则 replace 回首頁 */
 function goHome() {
@@ -560,6 +600,7 @@ function syncViewFromUrl() {
         if (history.state && history.state.view === 'anchor') {
             v2Replace(v2BasePath(), 'home');
             showHomeView();
+            restoreViewerScroll();
             return;
         }
     } catch (e) {}
@@ -572,6 +613,7 @@ function syncViewFromUrl() {
         showHomeView();
     } finally {
         v2SyncingFromUrl = false;
+        restoreViewerScroll();
     }
 }
 
@@ -1289,6 +1331,8 @@ function effectivePreferredVersion(song) {
 }
 
 function showSong(categoryName, song) {
+    /* 先记录并锁住当前列表位置，再隐藏列表；否则隐藏后文档变短，滚动位置会被浏览器归零 */
+    setViewerScrollLock(true);
     const viewerWasOpen = viewerView.style.display === 'flex';
     loadingOverlay.style.display = 'none';
     loadingIndicator.style.display = 'none';
@@ -1744,6 +1788,7 @@ function goToNextSong() {
 // 关闭查看器
 function closeViewer() {
     if (window.VP2UI) VP2UI.leave();
+    setViewerScrollLock(false);
     loadingOverlay.style.display = 'none';
     loadingIndicator.style.display = 'none';
     viewerView.style.display = 'none';
@@ -1812,7 +1857,10 @@ function closeViewer() {
     /* 关闭乐谱时优先退回上一笔历史（分类/本周），避免堆出重复的网址；
        深链直接进歌曲时没有上一笔 app 历史，才用 replaceState 回退网址 */
     if (v2Depth() > 0) v2HistoryBack();
-    else v2Replace(backUrl, backView);
+    else {
+        v2Replace(backUrl, backView);
+        restoreViewerScroll();
+    }
     // 退出时恢复图片适应模式为宽度适应
     isFitHeight = false;
     updateSheetFitMode();
