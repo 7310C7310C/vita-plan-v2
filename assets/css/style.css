@@ -616,6 +616,14 @@ button.category-card {
     max-width: 800px;
     margin: 0;
     overflow-x: visible;
+    /* 图片谱只做纵向滚动；横向翻页由 touchend 的 JS 处理。
+       iOS 上把图片放在横向滚动容器里会吞掉第一次纵向滑动。 */
+    touch-action: pan-y;
+}
+/* 只有「适应高度」时图片可能宽于屏幕，才需要横向滚动。 */
+.sheet-container.fit-height {
+    overflow-x: auto;
+    touch-action: auto;
 }
 
 .sheet-image {
@@ -1652,8 +1660,9 @@ margin-bottom: 10px;
 }
 
 @media (max-width: 900px) {
+    /* 不再默认把谱面容器变成横向滚动层：fit-height 时才由 .fit-height 开启 */
     .sheet-container {
-        overflow-x: auto;
+        overflow-x: visible;
     }
 }
 

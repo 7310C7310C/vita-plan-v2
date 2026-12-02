@@ -3142,6 +3142,9 @@ fitModeBtn.addEventListener('click', function() {
     updateSheetFitMode();
 });
 function updateSheetFitMode() {
+    /* 适应高度时图片可能宽于屏幕，才给容器开启横向滚动；
+       正常宽度适应时保持 visible，避免 iOS 首次纵向滑动被横向滚动层吞掉。 */
+    const sheetWrap = sheetImage.closest('.sheet-container');
     if (isFitHeight) {
         sheetImage.style.width = 'auto';
         sheetImage.style.height = '100vh';
@@ -3150,6 +3153,7 @@ function updateSheetFitMode() {
         fitModeIconExpand.style.display = 'none';
         fitModeIconCollapse.style.display = '';
         sheetImage.classList.add('fit-height-mode');
+        if (sheetWrap) sheetWrap.classList.add('fit-height');
     } else {
         sheetImage.style.width = '100%';
         sheetImage.style.height = 'auto';
@@ -3158,6 +3162,7 @@ function updateSheetFitMode() {
         fitModeIconExpand.style.display = '';
         fitModeIconCollapse.style.display = 'none';
         sheetImage.classList.remove('fit-height-mode');
+        if (sheetWrap) sheetWrap.classList.remove('fit-height');
     }
     // 画布同步
     syncDoodleCanvasSize();

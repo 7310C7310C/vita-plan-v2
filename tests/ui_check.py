@@ -1147,6 +1147,23 @@ def main() -> int:
             fail(f"image viewer: swipe must not scroll the page behind, got {after}")
         if after["vcTop"] <= 0:
             fail(f"image viewer: the first swipe should scroll the score, got {after}")
+        layout = page.evaluate("""() => {
+          const sc = document.querySelector('.sheet-container');
+          const vc = document.querySelector('.viewer-content');
+          return { ov: getComputedStyle(sc).overflowX, ta: getComputedStyle(sc).touchAction,
+                   vcOvX: getComputedStyle(vc).overflowX };
+        }""")
+        if layout["ov"] != "visible" or layout["ta"] != "pan-y" or layout["vcOvX"] != "hidden":
+            fail(f"image viewer: normal mode must not use a horizontal scroll layer, got {layout}")
+        page.click("#fitModeBtn")
+        page.wait_for_timeout(300)
+        fit_layout = page.evaluate("""() => {
+          const sc = document.querySelector('.sheet-container');
+          return { ov: getComputedStyle(sc).overflowX, ta: getComputedStyle(sc).touchAction,
+                   cls: sc.classList.contains('fit-height') };
+        }""")
+        if not fit_layout["cls"] or fit_layout["ov"] != "auto" or fit_layout["ta"] != "auto":
+            fail(f"image viewer: fit-height must enable horizontal pan, got {fit_layout}")
         page.click("#close-viewer")
         page.wait_for_timeout(500)
         unlocked = page.evaluate("""() => ({
@@ -1200,6 +1217,14 @@ def main() -> int:
                 "() => getComputedStyle(document.getElementById('viewer-view')).display === 'flex'",
                 timeout=10000)
             page.wait_for_timeout(500)
+            wk_layout = page.evaluate("""() => {
+              const sc = document.querySelector('.sheet-container');
+              const vc = document.querySelector('.viewer-content');
+              return { ov: getComputedStyle(sc).overflowX, ta: getComputedStyle(sc).touchAction,
+                       vcOvX: getComputedStyle(vc).overflowX };
+            }""")
+            if wk_layout["ov"] != "visible" or wk_layout["ta"] != "pan-y" or wk_layout["vcOvX"] != "hidden":
+                fail(f"image viewer (webkit): normal mode must not use a horizontal scroll layer, got {wk_layout}")
             page.click("#close-viewer")
             page.wait_for_timeout(1000)
             wk_restored = page.evaluate("window.scrollY")
