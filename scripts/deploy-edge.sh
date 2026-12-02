@@ -38,16 +38,19 @@ for attempt in 1 2 3; do
 done
 [ "$piano_synced" = 1 ] || echo "WARN: /piano sync failed; main site deploy continues" >&2
 
-# Smoke test through the edge without relying on public DNS.
+# Smoke test the edge from the edge itself: validates nginx + deployed files
+# without depending on the origin→HK network, which is slow/flaky for the
+# 1.6 MB soundfont. Public reachability is monitored separately.
+smoked=0
 for attempt in 1 2 3; do
-  if curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" https://kcan.cc/ >/dev/null &&
-     curl -fsS --max-time 20 --resolve kcan.cc:443:"$EDGE_HOST" \
-       https://kcan.cc/soundfonts/MusyngKite/church_organ-mp3.js >/dev/null; then
-    echo EDGE_SMOKE_OK
-    exit 0
+  if ssh "${SSH_OPTS[@]}" "$EDGE_USER@$EDGE_HOST" \
+    "curl -fsS --max-time 30 --resolve kcan.cc:443:127.0.0.1 https://kcan.cc/ >/dev/null && \
+     curl -fsS --max-time 60 --resolve kcan.cc:443:127.0.0.1 https://kcan.cc/soundfonts/MusyngKite/church_organ-mp3.js >/dev/null"; then
+    smoked=1
+    break
   fi
   echo "edge smoke attempt $attempt failed; retrying..." >&2
   sleep 5
 done
-echo "EDGE_SMOKE_FAILED" >&2
-exit 1
+[ "$smoked" = 1 ] || { echo "EDGE_SMOKE_FAILED" >&2; exit 1; }
+echo EDGE_SMOKE_OK
