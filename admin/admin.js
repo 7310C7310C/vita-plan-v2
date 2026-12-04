@@ -1870,8 +1870,12 @@ function showCropModal(img, autoBounds) {
 
         // 按钮事件
         $('cropConfirmBtn').onclick = () => {
-            const left = Math.max(0, Math.min(img.width - 1, Math.round(bounds.left / scale)));
-            const right = Math.max(left + 1, Math.min(img.width, Math.round(bounds.right / scale)));
+            const left = bounds.left <= 0
+                ? 0
+                : Math.max(0, Math.min(img.width - 1, Math.round(bounds.left / scale)));
+            const right = bounds.right >= canvas.width
+                ? img.width
+                : Math.max(left + 1, Math.min(img.width, Math.round(bounds.right / scale)));
             if (left === 0 && right >= img.width) { closeCropModal(null); return; }
             const croppedCanvas = imageProcessor.cropImage(img, {
                 left,

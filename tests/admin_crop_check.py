@@ -181,13 +181,19 @@ def main() -> int:
                 img.src = c.toDataURL('image/png');
                 await img.decode();
                 const b = imageProcessor.detectCropBounds(img);
-                return {left: b.left, right: b.right, origW: b.origW, origH: b.origH};
+                const out = imageProcessor.cropImage(img, {
+                    left: b.left, right: b.right, top: 0, bottom: img.height
+                });
+                return {left: b.left, right: b.right, origW: b.origW, origH: b.origH,
+                        cropW: out.width, cropH: out.height};
             }"""
         )
-        check(585 <= hi["left"] <= 605,
-              f"hi-res left safety margin should stay ~5px before content: {hi}")
-        check(2395 <= hi["right"] <= 2415,
-              f"hi-res right edge must not eat content (~5px margin): {hi}")
+        check(hi["left"] == 595,
+              f"hi-res left safety margin should be exactly 5px before content: {hi}")
+        check(hi["right"] == 2405,
+              f"hi-res right edge must include content + 5px (exclusive): {hi}")
+        check(hi["cropW"] == 1810 and hi["cropH"] == 2000,
+              f"hi-res crop rect should be 2405-595 x 2000: {hi}")
 
         browser.close()
 
