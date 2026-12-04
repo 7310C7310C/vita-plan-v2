@@ -615,13 +615,13 @@ const imageProcessor = {
         if (left < 0 || right < 0) {
             return { left: 0, right: img.width, origW: img.width, origH: img.height };
         }
-        // 内容两侧留 5px，避免裁到笔画
-        const margin = Math.round(5 / scale);
+        // 内容两侧留 5px（原图坐标），避免裁到笔画
+        const margin = Math.max(1, Math.ceil(5 * scale));
         left = Math.max(0, left - margin);
-        right = Math.min(w - 1, right + margin);
+        right = Math.min(w, right + 1 + margin);
         return {
-            left: Math.round(left / scale),
-            right: Math.round(right / scale),
+            left: Math.min(img.width, Math.round(left / scale)),
+            right: Math.min(img.width, Math.round(right / scale)),
             origW: img.width,
             origH: img.height
         };

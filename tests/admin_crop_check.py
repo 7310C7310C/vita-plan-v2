@@ -127,12 +127,22 @@ def main() -> int:
             check(280 <= result["width"] <= 380, f"crop width unexpected: {result}")
         check(page.locator("#cropModal").is_hidden(), "modal must close after apply")
 
-        # --- 5. Esc = keep original, promise must resolve -----------------
+        # --- 5. Esc / 保持原图 / × 都必须 resolve 为 null ----------------
         open_crop_modal(page)
         page.keyboard.press("Escape")
         page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
         escaped = page.evaluate("async () => (await window.__cropPromise) === null")
         check(escaped is True, "Esc must resolve crop modal with null (keep original)")
+
+        open_crop_modal(page)
+        page.locator("#cropSkipBtn").click()
+        kept = page.evaluate("async () => (await window.__cropPromise) === null")
+        check(kept is True, "keep-original button must resolve with null")
+
+        open_crop_modal(page)
+        page.locator("#cropClose").click()
+        closed = page.evaluate("async () => (await window.__cropPromise) === null")
+        check(closed is True, "close button must resolve with null")
 
         # --- 6. Top/bottom-only white margins must not offer crop ----------
         blank = page.evaluate(
@@ -155,6 +165,29 @@ def main() -> int:
         check(blank["offer"] is False, f"top/bottom-only margins must not offer crop: {blank}")
         check(blank["left"] == 0 and blank["right"] >= 598,
               f"full-width content must keep left/right untouched: {blank}")
+
+        # --- 7. High-resolution scan: 5px safety margin stays in original px
+        hi = page.evaluate(
+            """async () => {
+                const c = document.createElement('canvas');
+                c.width = 3000;
+                c.height = 2000;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, 3000, 2000);
+                ctx.fillStyle = '#000';
+                for (let y = 200; y < 1800; y += 50) ctx.fillRect(600, y, 1800, 6);
+                const img = new Image();
+                img.src = c.toDataURL('image/png');
+                await img.decode();
+                const b = imageProcessor.detectCropBounds(img);
+                return {left: b.left, right: b.right, origW: b.origW, origH: b.origH};
+            }"""
+        )
+        check(585 <= hi["left"] <= 605,
+              f"hi-res left safety margin should stay ~5px before content: {hi}")
+        check(2395 <= hi["right"] <= 2415,
+              f"hi-res right edge must not eat content (~5px margin): {hi}")
 
         browser.close()
 
