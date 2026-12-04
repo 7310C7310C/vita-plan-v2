@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261129193155';
+const jsonVersion = '20261204135256';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
