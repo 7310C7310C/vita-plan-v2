@@ -727,72 +727,65 @@ input, select, textarea {
     position: relative;
     align-self: center;
     overflow: hidden;
-    border: 1px solid #444;
     border-radius: 4px;
+    background: #111;
+    box-shadow: 0 0 0 1px #444;
     touch-action: none;
     user-select: none;
 }
-.crop-canvas-wrapper canvas { display: block; }
-.crop-shade {
-    position: absolute;
-    top: 0; bottom: 0;
-    width: 0;
-    background: rgba(0,0,0,0.55);
-    pointer-events: none;
-    z-index: 5;
+.crop-canvas-wrapper cropper-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
 }
-#cropShadeLeft { left: 0; }
-#cropShadeRight { left: 0; }
-.crop-handle {
-    position: absolute;
-    top: 0; bottom: 0;
-    width: 28px;
-    transform: translateX(-50%);
-    background: transparent;
-    border: 0;
-    margin: 0;
-    padding: 0;
-    cursor: ew-resize;
-    touch-action: none;
-    z-index: 10;
+.crop-canvas-wrapper cropper-selection {
+    --theme-color: var(--success);
 }
-.crop-handle::before {
-    content: '';
-    position: absolute;
-    top: 0; bottom: 0;
-    left: 50%;
-    margin-left: -2px;
-    width: 4px;
-    background: #fff;
-    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+/* 只保留左右两个全高拖拽手柄；隐藏上下/角手柄（模板里也没有） */
+.crop-canvas-wrapper cropper-handle[action="e-resize"],
+.crop-canvas-wrapper cropper-handle[action="w-resize"] {
+    width: 36px !important;
+    background: transparent !important;
+    --theme-color: transparent;
 }
-.crop-handle-grip {
+.crop-canvas-wrapper cropper-handle[action="e-resize"]:active .crop-grip,
+.crop-canvas-wrapper cropper-handle[action="w-resize"]:active .crop-grip {
+    background: #ffd166;
+}
+.crop-grip {
     position: absolute;
     top: 50%;
-    transform: translateY(-50%);
-    width: 36px; height: 46px;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 30px;
+    height: 52px;
     border-radius: 10px;
     background: #fff;
-    color: #111;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.55);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.4rem;
-    font-weight: 700;
-    line-height: 1;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.5);
     pointer-events: none;
 }
-.crop-handle-left .crop-handle-grip { left: calc(50% + 5px); }
-.crop-handle-right .crop-handle-grip { right: calc(50% + 5px); }
-.crop-handle.dragging .crop-handle-grip { background: #ffd166; }
-.crop-handle:focus-visible { outline: none; }
-.crop-handle:focus-visible .crop-handle-grip { box-shadow: 0 0 0 3px var(--primary), 0 2px 10px rgba(0,0,0,0.5); }
+.crop-grip::before {
+    content: '';
+    width: 2px;
+    height: 22px;
+    border-radius: 2px;
+    background: #c2c2c2;
+}
+.crop-canvas-wrapper cropper-handle:focus-visible { outline: none; }
+.crop-canvas-wrapper cropper-handle:focus-visible .crop-grip {
+    box-shadow: 0 0 0 3px var(--primary), 0 2px 12px rgba(0,0,0,0.55);
+}
 .crop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .crop-info { color: #bbb; font-size: 0.8rem; flex: 1 1 220px; }
 .crop-btn { padding: 10px 18px; border: 0; border-radius: var(--radius-xs); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .crop-btn.cancel { background: #555; color: #fff; }
 .crop-btn.confirm { background: var(--success); color: #fff; }
+.crop-btn:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 560px) {
     .crop-actions { width: 100%; }
     .crop-info { flex: 1 0 100%; }

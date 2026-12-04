@@ -2,9 +2,9 @@
 """Admin image-crop invariants.
 
 - Auto-detection only considers left/right white margins; top/bottom stay intact.
-- The modal exposes two draggable side handles (no top/bottom handles).
+- The modal uses open-source Cropper.js v2 with only two full-height side handles.
 - Applying the crop keeps the full image height and trims the sides.
-- Esc resolves the crop promise with "keep original" instead of hanging.
+- Esc / keep-original / close resolve the crop promise with null (no hanging).
 
 Usage: python3 tests/admin_crop_check.py http://127.0.0.1:8080/
 Requires playwright (pip install playwright && playwright install chromium).
@@ -48,7 +48,14 @@ def open_crop_modal(page, width: int = 600, height: int = 800, left: int = 120, 
         }""",
         {"width": width, "height": height, "left": left, "right": right},
     )
-    page.wait_for_function("() => document.getElementById('cropModal').style.display === 'flex'")
+    page.wait_for_function(
+        """() => {
+            const sel = document.querySelector('#cropCropper cropper-selection');
+            const btn = document.getElementById('cropConfirmBtn');
+            return !!(sel && sel.width > 0 && btn && !btn.disabled);
+        }""",
+        timeout=15000,
+    )
 
 
 def main() -> int:
@@ -60,6 +67,10 @@ def main() -> int:
         page.wait_for_function(
             "() => typeof imageProcessor === 'object' && typeof showCropModal === 'function'"
         )
+        check(
+            page.evaluate("() => typeof Cropper === 'object' && typeof Cropper.createCropper === 'function'"),
+            "Cropper.js must be loaded from the vendored copy",
+        )
 
         # --- 1. Auto-detect: left/right only -------------------------------
         open_crop_modal(page)
@@ -70,44 +81,73 @@ def main() -> int:
         check(page.evaluate("() => imageProcessor.shouldOfferCrop(window.__cropAuto)") is True,
               "side margins should offer crop")
 
-        # --- 2. Modal affordances -----------------------------------------
+        # --- 2. Modal: only two side handles from Cropper.js ----------------
         check(page.locator("#cropTopHandle").count() == 0, "top crop handle must be absent")
         check(page.locator("#cropBottomHandle").count() == 0, "bottom crop handle must be absent")
-        check(page.locator("#cropLeftHandle").is_visible() and page.locator("#cropRightHandle").is_visible(),
-              "left/right handles must be visible")
-        check(page.locator(".crop-handle-grip").count() == 2, "both side handles need a visible grip")
+        actions = page.evaluate(
+            "() => Array.from(document.querySelectorAll('#cropCropper cropper-handle')).map(h => h.action)"
+        )
+        check(actions == ["e-resize", "w-resize"], f"only e/w resize handles allowed: {actions}")
+        check(page.locator("#cropCropper .crop-grip").count() == 2, "both side handles need a visible grip")
+        check(page.evaluate("() => !!document.querySelector('#cropCropper cropper-shade')"),
+              "cropper shade must exist")
         hint = page.locator(".crop-hint").inner_text()
         check("上下边缘保持不变" in hint, f"hint must say top/bottom stay intact: {hint!r}")
         info = page.locator("#cropInfo").inner_text()
         check("左侧裁去" in info and "右侧裁去" in info, f"crop info unclear: {info!r}")
-        shade_w = page.evaluate(
-            "() => document.getElementById('cropShadeLeft').getBoundingClientRect().width"
-        )
-        check(shade_w > 40, f"left shade should cover the detected margin, got {shade_w}")
 
-        # --- 3. Drag the left handle inward -------------------------------
-        box = page.locator("#cropLeftHandle").bounding_box()
-        check(box is not None and box["width"] > 0, "left handle has no hit box")
+        # --- 3. Drag the full-height left handle (not just center) ----------
+        sel_before = page.evaluate(
+            "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+            " return {x:s.x, y:s.y, w:s.width, h:s.height}; }"
+        )
+        box = page.locator('#cropCropper cropper-handle[action="w-resize"]').bounding_box()
+        check(box is not None and box["width"] >= 30 and box["height"] > 300,
+              f"left handle needs a large hit area: {box}")
         if box:
             x = box["x"] + box["width"] / 2
-            y = box["y"] + box["height"] / 2
+            y = box["y"] + box["height"] * 0.25  # 证明不是只有中点能拖
             page.mouse.move(x, y)
             page.mouse.down()
             page.mouse.move(x + 30, y, steps=6)
             page.mouse.up()
-            page.wait_for_timeout(100)
-            dragged_w = page.evaluate(
-                "() => document.getElementById('cropShadeLeft').getBoundingClientRect().width"
+            page.wait_for_timeout(150)
+            sel_after = page.evaluate(
+                "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+                " return {x:s.x, y:s.y, w:s.width, h:s.height}; }"
             )
-            check(20 <= dragged_w - shade_w <= 45,
-                  f"left drag should move handle ~30px, before={shade_w} after={dragged_w}")
+            check(18 <= sel_before["w"] - sel_after["w"] <= 45,
+                  f"drag at 25% height should move ~30px: before={sel_before} after={sel_after}")
+            check(abs(sel_after["h"] - sel_before["h"]) < 1,
+                  f"side drag must not change height: before={sel_before} after={sel_after}")
+            check(abs(sel_after["y"] - sel_before["y"]) < 1,
+                  f"side drag must not change y: before={sel_before} after={sel_after}")
             info = page.locator("#cropInfo").inner_text()
             m = re.search(r"左侧裁去 (\d+)px", info)
             scale = page.evaluate(
-                "() => document.getElementById('cropCanvas').getBoundingClientRect().width / 600"
+                "() => document.querySelector('#cropCropper cropper-image').getBoundingClientRect().width / 600"
             )
-            check(m is not None and abs(int(m.group(1)) - round(dragged_w / scale)) <= 3,
-                  f"crop info should follow drag: {info!r} shade={dragged_w} scale={scale}")
+            check(m is not None and abs(int(m.group(1)) - round(sel_after["x"] / scale)) <= 3,
+                  f"crop info should follow drag: {info!r} x={sel_after['x']} scale={scale}")
+
+        # --- 3b. Keyboard fine-tune on the focused handle -------------------
+        kb_before = page.evaluate(
+            "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+            " return {x:s.x, w:s.width, h:s.height}; }"
+        )
+        page.evaluate(
+            """() => document.querySelector('#cropCropper cropper-handle[action="w-resize"]').focus()"""
+        )
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(100)
+        kb_after = page.evaluate(
+            "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+            " return {x:s.x, w:s.width, h:s.height}; }"
+        )
+        check(abs((kb_after["x"] - kb_before["x"]) - 2) <= 1 and
+              abs((kb_before["w"] - kb_after["w"]) - 2) <= 1 and
+              abs(kb_after["h"] - kb_before["h"]) < 1,
+              f"ArrowRight should nudge left boundary by ~2px: before={kb_before} after={kb_after}")
 
         # --- 4. Apply: full height, trimmed sides -------------------------
         page.locator("#cropConfirmBtn").click()
@@ -126,8 +166,10 @@ def main() -> int:
             check(result["height"] == 800, f"crop must keep full height, got {result}")
             check(280 <= result["width"] <= 380, f"crop width unexpected: {result}")
         check(page.locator("#cropModal").is_hidden(), "modal must close after apply")
+        check(page.evaluate("() => !document.querySelector('#cropCropper cropper-canvas')"),
+              "cropper instance must be destroyed after apply")
 
-        # --- 5. Esc / 保持原图 / × 都必须 resolve 为 null ----------------
+        # --- 5. Esc / keep-original / close must resolve null --------------
         open_crop_modal(page)
         page.keyboard.press("Escape")
         page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
@@ -202,7 +244,7 @@ def main() -> int:
         for e in errors:
             print(" -", e)
         return 1
-    print("OK: admin crop checks (left/right only, draggable handles, full height)")
+    print("OK: admin crop checks (Cropper.js, left/right only, full-height handles, full image height)")
     return 0
 
 

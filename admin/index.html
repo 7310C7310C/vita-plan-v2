@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex, nofollow">
     <title>管理后台 - 复活计划乐队</title>
-    <link rel="stylesheet" href="admin.css?v=20261204150000">
+    <link rel="stylesheet" href="admin.css?v=20261204160000">
 </head>
 <body>
 
@@ -172,17 +172,7 @@
             <button class="crop-close" id="cropClose" aria-label="关闭">×</button>
         </div>
         <p class="crop-hint">自动检测到左右白边。拖动两侧的白色滑块调整保留范围；上下边缘保持不变。</p>
-        <div class="crop-canvas-wrapper">
-            <canvas id="cropCanvas"></canvas>
-            <div class="crop-shade" id="cropShadeLeft"></div>
-            <div class="crop-shade" id="cropShadeRight"></div>
-            <button type="button" class="crop-handle crop-handle-left" id="cropLeftHandle" aria-label="左边界，左右拖动调整" title="左右拖动调整左边界">
-                <span class="crop-handle-grip" aria-hidden="true">⇔</span>
-            </button>
-            <button type="button" class="crop-handle crop-handle-right" id="cropRightHandle" aria-label="右边界，左右拖动调整" title="左右拖动调整右边界">
-                <span class="crop-handle-grip" aria-hidden="true">⇔</span>
-            </button>
-        </div>
+        <div class="crop-canvas-wrapper" id="cropCropper"></div>
         <div class="crop-actions">
             <span class="crop-info" id="cropInfo">拖动滑块调整保留范围</span>
             <button class="crop-btn cancel" id="cropSkipBtn">保持原图</button>
@@ -191,7 +181,23 @@
     </div>
 </div>
 
+<template id="cropTemplate">
+    <cropper-canvas>
+        <cropper-image initial-fit="contain"></cropper-image>
+        <cropper-shade hidden></cropper-shade>
+        <cropper-selection resizable outlined>
+            <cropper-handle action="e-resize" slottable aria-label="右边界，可左右拖动">
+                <span class="crop-grip" aria-hidden="true"></span>
+            </cropper-handle>
+            <cropper-handle action="w-resize" slottable aria-label="左边界，可左右拖动">
+                <span class="crop-grip" aria-hidden="true"></span>
+            </cropper-handle>
+        </cropper-selection>
+    </cropper-canvas>
+</template>
+
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-<script src="admin.js?v=20261204150000"></script>
+<script src="vendor/cropperjs/cropper.min.js?v=2.3.1"></script>
+<script src="admin.js?v=20261204160000"></script>
 </body>
 </html>

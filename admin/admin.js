@@ -1762,12 +1762,17 @@ function renderVersionImageGrid(versionName) {
 }
 
 // ==================== 图片裁剪弹窗（只裁左右白边） ====================
+// 使用 Cropper.js v2 的 selection/handle 负责拖拽；这里只保留左右两个全高手柄。
 let cropModalState = null;
 
 function closeCropModal(result) {
     const state = cropModalState;
     if (!state) return;
     cropModalState = null;
+    state.cancelled = true;
+    try { if (state.destroy) state.destroy(); } catch (_) { /* ignore */ }
+    const host = $('cropCropper');
+    if (host) host.innerHTML = '';
     $('cropModal').style.display = 'none';
     state.resolve(result);
 }
@@ -1777,116 +1782,162 @@ function showCropModal(img, autoBounds) {
     closeCropModal(null);
     return new Promise((resolve) => {
         const modal = $('cropModal');
-        const canvas = $('cropCanvas');
-        const shadeLeft = $('cropShadeLeft');
-        const shadeRight = $('cropShadeRight');
-        const leftHandle = $('cropLeftHandle');
-        const rightHandle = $('cropRightHandle');
+        const host = $('cropCropper');
         const info = $('cropInfo');
+        const confirmBtn = $('cropConfirmBtn');
+        const skipBtn = $('cropSkipBtn');
+        const closeBtn = $('cropClose');
 
         modal.style.display = 'flex';
+        info.textContent = '正在准备裁剪…';
+        confirmBtn.disabled = true;
 
-        // 显示尺寸限制
-        const maxW = Math.min(window.innerWidth * 0.9, 800);
-        const maxH = Math.min(window.innerHeight * 0.5, 500);
-        const scale = Math.min(1, maxW / img.width, maxH / img.height);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.style.width = canvas.width + 'px';
-        canvas.style.height = canvas.height + 'px';
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const state = { resolve, cancelled: false, destroy: null };
+        cropModalState = state;
 
-        // 裁剪边界只含左右；上下固定为整幅图
-        const minKeep = Math.max(24, Math.round(canvas.width * 0.05));
-        const bounds = {
-            left: Math.max(0, Math.min(canvas.width - minKeep, Math.round(autoBounds.left * scale))),
-            right: Math.min(canvas.width, Math.max(minKeep, Math.round(autoBounds.right * scale)))
-        };
-        if (bounds.right - bounds.left < minKeep) {
-            bounds.right = Math.min(canvas.width, bounds.left + minKeep);
-        }
+        // 关闭类操作在初始化完成前也必须可用
+        skipBtn.onclick = () => closeCropModal(null);
+        closeBtn.onclick = () => closeCropModal(null);
 
-        cropModalState = { resolve };
+        (async () => {
+            if (!window.Cropper || typeof window.Cropper.createCropper !== 'function') {
+                showToast('裁剪组件加载失败，已保留原图', 'error');
+                closeCropModal(null);
+                return;
+            }
 
-        // 遮罩、滑块与信息更新
-        function update() {
-            shadeLeft.style.width = bounds.left + 'px';
-            shadeRight.style.left = bounds.right + 'px';
-            shadeRight.style.width = Math.max(0, canvas.width - bounds.right) + 'px';
-            leftHandle.style.left = bounds.left + 'px';
-            rightHandle.style.left = bounds.right + 'px';
-            const leftTrim = Math.round(bounds.left / scale);
-            const rightTrim = Math.round((canvas.width - bounds.right) / scale);
-            const keepPct = Math.round((bounds.right - bounds.left) / canvas.width * 100);
-            info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
-        }
+            host.innerHTML = '';
+            // 显示尺寸：与画布宽高比一致，避免图片留黑边
+            const maxW = Math.min(window.innerWidth * 0.9, 800);
+            const maxH = Math.min(window.innerHeight * 0.5, 500);
+            const aspect = img.width / img.height;
+            const dispW = Math.max(1, Math.min(maxW, maxH * aspect));
+            const dispH = Math.max(1, dispW / aspect);
+            host.style.width = Math.round(dispW) + 'px';
+            host.style.height = Math.round(dispH) + 'px';
 
-        // 左右滑块：鼠标/触摸拖动，方向键微调
-        function bindHandle(handle, side) {
-            handle.onpointerdown = (e) => {
-                e.preventDefault();
-                handle.setPointerCapture(e.pointerId);
-                handle.classList.add('dragging');
-                handle.focus();
-                handle.onpointermove = (ev) => {
-                    const rect = canvas.getBoundingClientRect();
-                    const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
-                    if (side === 'left') {
-                        bounds.left = Math.max(0, Math.min(bounds.right - minKeep, Math.round(x)));
-                    } else {
-                        bounds.right = Math.min(canvas.width, Math.max(bounds.left + minKeep, Math.round(x)));
+            const imgEl = await imageProcessor.loadImage(img.src);
+            if (state.cancelled) return;
+            imgEl.alt = '待裁剪谱图';
+            host.appendChild(imgEl);
+
+            let cropper;
+            try {
+                cropper = window.Cropper.createCropper(imgEl, {
+                    container: host,
+                    template: $('cropTemplate').innerHTML
+                });
+            } catch (e) {
+                console.error('cropper init failed', e);
+                showToast('裁剪组件初始化失败，已保留原图', 'error');
+                closeCropModal(null);
+                return;
+            }
+            state.destroy = () => { try { cropper.destroy(); } catch (_) { /* ignore */ } };
+            if (state.cancelled) { state.destroy(); return; }
+
+            const image = cropper.getCropperImage();
+            const selection = cropper.getCropperSelection();
+            const canvas = cropper.getCropperCanvas();
+            if (!image || !selection || !canvas) {
+                showToast('裁剪组件初始化失败，已保留原图', 'error');
+                closeCropModal(null);
+                return;
+            }
+
+            // 图片固定按 contain 显示，不允许平移/缩放图片本身
+            image.translatable = false;
+            image.scalable = false;
+            image.rotatable = false;
+            image.skewable = false;
+
+            await image.$ready();
+            if (state.cancelled) return;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (state.cancelled) return;
+
+            const cr = canvas.getBoundingClientRect();
+            const ir = image.getBoundingClientRect();
+            if (!ir.width || !ir.height) {
+                showToast('裁剪组件初始化失败，已保留原图', 'error');
+                closeCropModal(null);
+                return;
+            }
+            const scale = ir.width / img.width;
+            const imgX = ir.left - cr.left;
+            const imgY = ir.top - cr.top;
+            const minKeep = Math.max(24, Math.round(ir.width * 0.05));
+
+            // 初始范围：左右按自动检测，上下整幅图
+            selection.$change(
+                imgX + autoBounds.left * scale,
+                imgY,
+                Math.max(minKeep, (autoBounds.right - autoBounds.left) * scale),
+                ir.height
+            );
+            await new Promise((r) => requestAnimationFrame(r));
+            if (state.cancelled) return;
+
+            function updateInfo(data) {
+                const x = data ? data.x : selection.x;
+                const width = data ? data.width : selection.width;
+                const leftTrim = Math.max(0, Math.round((x - imgX) / scale));
+                const rightTrim = Math.max(0, Math.round((imgX + ir.width - x - width) / scale));
+                const keepPct = Math.max(1, Math.round(width / ir.width * 100));
+                info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
+            }
+            updateInfo();
+            selection.addEventListener('change', (e) => updateInfo(e.detail));
+
+            // 手柄支持方向键微调（Shift 加速）
+            selection.querySelectorAll('cropper-handle').forEach((handle) => {
+                if (!/resize$/.test(handle.action)) return;
+                handle.tabIndex = 0;
+                handle.addEventListener('keydown', (e) => {
+                    const delta = e.shiftKey ? 10 : 2;
+                    if (e.key === 'ArrowLeft') {
+                        selection.$resize(handle.action, -delta);
+                        e.preventDefault();
+                    } else if (e.key === 'ArrowRight') {
+                        selection.$resize(handle.action, delta);
+                        e.preventDefault();
                     }
-                    update();
-                };
-                const stop = () => {
-                    handle.classList.remove('dragging');
-                    handle.onpointermove = null;
-                    handle.onpointerup = null;
-                    handle.onpointercancel = null;
-                    try { handle.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
-                };
-                handle.onpointerup = stop;
-                handle.onpointercancel = stop;
-            };
-            handle.onkeydown = (e) => {
-                const delta = e.shiftKey ? 10 : 2;
-                if (e.key === 'ArrowLeft') {
-                    if (side === 'left') bounds.left = Math.max(0, bounds.left - delta);
-                    else bounds.right = Math.max(bounds.left + minKeep, bounds.right - delta);
-                } else if (e.key === 'ArrowRight') {
-                    if (side === 'left') bounds.left = Math.min(bounds.right - minKeep, bounds.left + delta);
-                    else bounds.right = Math.min(canvas.width, bounds.right + delta);
-                } else {
+                });
+            });
+
+            confirmBtn.disabled = false;
+            confirmBtn.onclick = async () => {
+                if (cropModalState !== state) return;
+                if (selection.width < minKeep) {
+                    showToast('保留范围太小，请调整左右边界', 'error');
                     return;
                 }
-                e.preventDefault();
-                update();
-            };
-        }
-        bindHandle(leftHandle, 'left');
-        bindHandle(rightHandle, 'right');
-        update();
+                if (selection.width >= ir.width - 0.5) { closeCropModal(null); return; }
 
-        // 按钮事件
-        $('cropConfirmBtn').onclick = () => {
-            const left = bounds.left <= 0
-                ? 0
-                : Math.max(0, Math.min(img.width - 1, Math.round(bounds.left / scale)));
-            const right = bounds.right >= canvas.width
-                ? img.width
-                : Math.max(left + 1, Math.min(img.width, Math.round(bounds.right / scale)));
-            if (left === 0 && right >= img.width) { closeCropModal(null); return; }
-            const croppedCanvas = imageProcessor.cropImage(img, {
-                left,
-                top: 0,
-                right,
-                bottom: img.height
-            });
-            closeCropModal(croppedCanvas.toDataURL('image/jpeg', 0.92));
-        };
-        $('cropSkipBtn').onclick = () => closeCropModal(null);
-        $('cropClose').onclick = () => closeCropModal(null);
+                // 只按目标高度导出：Cropper 会依 selection 比例计算宽度，
+                // 高度始终等于原图，保证上下不裁。
+                confirmBtn.disabled = true;
+                let out;
+                try {
+                    out = await selection.$toCanvas({ height: img.height });
+                } catch (e) {
+                    console.error('cropper export failed', e);
+                    if (cropModalState === state) {
+                        showToast('裁剪失败，已保留原图', 'error');
+                        closeCropModal(null);
+                    }
+                    return;
+                }
+                if (cropModalState !== state) return;
+                closeCropModal(out.toDataURL('image/jpeg', 0.92));
+            };
+        })().catch((e) => {
+            console.error('crop modal failed', e);
+            if (!state.cancelled) {
+                showToast('裁剪组件初始化失败，已保留原图', 'error');
+                closeCropModal(null);
+            }
+        });
     });
 }
 
