@@ -169,6 +169,71 @@ def main() -> int:
         check(page.evaluate("() => !document.querySelector('#cropCropper cropper-canvas')"),
               "cropper instance must be destroyed after apply")
 
+        # --- 4b. A4 non-integer scale: top/bottom pixels must be intact ----
+        page.evaluate(
+            """async () => {
+                const W = 2480, H = 3508;
+                const c = document.createElement('canvas');
+                c.width = W; c.height = H;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+                ctx.fillStyle = '#000';
+                for (let y = 100; y < 3400; y += 80) ctx.fillRect(200, y, 2080, 4);
+                ctx.fillRect(200, 3, 2080, 4);      // 内容顶部黑边
+                ctx.fillRect(200, 3500, 2080, 4);   // 内容底部黑边
+                const img = new Image();
+                img.src = c.toDataURL('image/png');
+                await img.decode();
+                window.__a4Auto = imageProcessor.detectCropBounds(img);
+                window.__a4Promise = showCropModal(img, window.__a4Auto);
+            }"""
+        )
+        page.wait_for_function(
+            """() => {
+                const sel = document.querySelector('#cropCropper cropper-selection');
+                const btn = document.getElementById('cropConfirmBtn');
+                return !!(sel && sel.width > 0 && btn && !btn.disabled);
+            }""",
+            timeout=20000,
+        )
+        a4 = page.evaluate(
+            """async () => {
+                const s = document.querySelector('#cropCropper cropper-selection');
+                const i = document.querySelector('#cropCropper cropper-image');
+                const c = document.querySelector('#cropCropper cropper-canvas');
+                const ir = i.getBoundingClientRect();
+                const cr = c.getBoundingClientRect();
+                const geometry = {y: s.y, h: s.height, imgY: ir.top - cr.top, imgH: ir.height};
+                document.getElementById('cropConfirmBtn').click();
+                const url = await window.__a4Promise;
+                const out = new Image();
+                out.src = url;
+                await out.decode();
+                const cv = document.createElement('canvas');
+                cv.width = out.width; cv.height = out.height;
+                const cx = cv.getContext('2d');
+                cx.drawImage(out, 0, 0);
+                const mid = Math.floor(out.width / 2);
+                const px = (y) => Array.from(cx.getImageData(mid, y, 1, 1).data);
+                return {
+                    w: out.width, h: out.height, geometry,
+                    top: px(0), topBorder: px(5),
+                    bottomBorder: px(3502), last: px(out.height - 1)
+                };
+            }"""
+        )
+        check(a4["h"] == 3508, f"A4 crop must keep 3508 rows, got {a4['h']}")
+        check(abs(a4["geometry"]["y"] - a4["geometry"]["imgY"]) < 0.6 and
+              abs(a4["geometry"]["h"] - a4["geometry"]["imgH"]) < 0.6,
+              f"selection must cover the full image height without rounding: {a4['geometry']}")
+        check(a4["top"][0] > 200 and a4["top"][1] > 200 and a4["top"][2] > 200,
+              f"A4 top row must stay white (no black border): {a4['top']}")
+        check(a4["topBorder"][0] < 100, f"A4 top border must be kept: {a4['topBorder']}")
+        check(a4["bottomBorder"][0] < 100, f"A4 bottom border must be kept: {a4['bottomBorder']}")
+        check(a4["last"][0] > 200 and a4["last"][1] > 200 and a4["last"][2] > 200,
+              f"A4 last row must stay white: {a4['last']}")
+        check(page.locator("#cropModal").is_hidden(), "A4 modal must close after apply")
+
         # --- 5. Esc / keep-original / close must resolve null --------------
         open_crop_modal(page)
         page.keyboard.press("Escape")

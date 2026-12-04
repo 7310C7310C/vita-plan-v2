@@ -1868,6 +1868,8 @@ function showCropModal(img, autoBounds) {
             const imgY = ir.top - cr.top;
             const minKeep = Math.max(24, Math.round(ir.width * 0.05));
 
+            // 保留小数坐标，避免 A4 等非整数缩放比例下上下被取整裁掉
+            selection.precise = true;
             // 初始范围：左右按自动检测，上下整幅图
             selection.$change(
                 imgX + autoBounds.left * scale,
@@ -1906,29 +1908,25 @@ function showCropModal(img, autoBounds) {
             });
 
             confirmBtn.disabled = false;
-            confirmBtn.onclick = async () => {
+            confirmBtn.onclick = () => {
                 if (cropModalState !== state) return;
                 if (selection.width < minKeep) {
                     showToast('保留范围太小，请调整左右边界', 'error');
                     return;
                 }
-                if (selection.width >= ir.width - 0.5) { closeCropModal(null); return; }
 
-                // 只按目标高度导出：Cropper 会依 selection 比例计算宽度，
-                // 高度始终等于原图，保证上下不裁。
-                confirmBtn.disabled = true;
-                let out;
-                try {
-                    out = await selection.$toCanvas({ height: img.height });
-                } catch (e) {
-                    console.error('cropper export failed', e);
-                    if (cropModalState === state) {
-                        showToast('裁剪失败，已保留原图', 'error');
-                        closeCropModal(null);
-                    }
-                    return;
-                }
-                if (cropModalState !== state) return;
+                // 只用 Cropper 的 selection 决定左右；上下固定从原图 0 到 img.height，
+                // 绕开 $toCanvas 的取整/留白问题，保证上下像素完整。
+                const left = Math.max(0, Math.min(img.width - 1, Math.round((selection.x - imgX) / scale)));
+                const right = Math.max(left + 1, Math.min(img.width, Math.round((selection.x + selection.width - imgX) / scale)));
+                if (left === 0 && right >= img.width) { closeCropModal(null); return; }
+
+                const out = imageProcessor.cropImage(img, {
+                    left,
+                    top: 0,
+                    right,
+                    bottom: img.height
+                });
                 closeCropModal(out.toDataURL('image/jpeg', 0.92));
             };
         })().catch((e) => {
