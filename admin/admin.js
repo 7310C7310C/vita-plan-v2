@@ -576,7 +576,7 @@ const imageProcessor = {
             reader.readAsDataURL(blob);
         });
     },
-    // 检测裁剪边界（左右空白）
+    // 检测左右白边（上下保持原图，不参与自动裁剪）
     detectCropBounds(img) {
         const canvas = document.createElement('canvas');
         const maxDim = 600;
@@ -589,67 +589,55 @@ const imageProcessor = {
         const pixels = imageData.data;
         const w = canvas.width, h = canvas.height;
         const threshold = 240; // RGB 阈值，高于此视为空白
-        // 左边界
-        let left = 0;
+        const minDark = Math.max(2, Math.round(h * 0.004)); // 忽略零星纸屑/噪点
+
+        // 该列是否有足够多的深色像素
+        const hasContent = (x) => {
+            let dark = 0;
+            for (let y = 0; y < h; y++) {
+                const idx = (y * w + x) * 4;
+                if (pixels[idx] < threshold || pixels[idx+1] < threshold || pixels[idx+2] < threshold) {
+                    dark++;
+                    if (dark >= minDark) return true;
+                }
+            }
+            return false;
+        };
+
+        let left = -1, right = -1;
         for (let x = 0; x < w; x++) {
-            let isBlank = true;
-            for (let y = 0; y < h; y++) {
-                const idx = (y * w + x) * 4;
-                if (pixels[idx] < threshold || pixels[idx+1] < threshold || pixels[idx+2] < threshold) {
-                    isBlank = false; break;
-                }
-            }
-            if (!isBlank) { left = x; break; }
+            if (hasContent(x)) { left = x; break; }
         }
-        // 右边界
-        let right = w - 1;
         for (let x = w - 1; x >= 0; x--) {
-            let isBlank = true;
-            for (let y = 0; y < h; y++) {
-                const idx = (y * w + x) * 4;
-                if (pixels[idx] < threshold || pixels[idx+1] < threshold || pixels[idx+2] < threshold) {
-                    isBlank = false; break;
-                }
-            }
-            if (!isBlank) { right = x; break; }
+            if (hasContent(x)) { right = x; break; }
         }
-        // 上下边界
-        let top = 0;
-        for (let y = 0; y < h; y++) {
-            let isBlank = true;
-            for (let x = 0; x < w; x++) {
-                const idx = (y * w + x) * 4;
-                if (pixels[idx] < threshold || pixels[idx+1] < threshold || pixels[idx+2] < threshold) {
-                    isBlank = false; break;
-                }
-            }
-            if (!isBlank) { top = y; break; }
+        // 全白图：不裁剪
+        if (left < 0 || right < 0) {
+            return { left: 0, right: img.width, origW: img.width, origH: img.height };
         }
-        let bottom = h - 1;
-        for (let y = h - 1; y >= 0; y--) {
-            let isBlank = true;
-            for (let x = 0; x < w; x++) {
-                const idx = (y * w + x) * 4;
-                if (pixels[idx] < threshold || pixels[idx+1] < threshold || pixels[idx+2] < threshold) {
-                    isBlank = false; break;
-                }
-            }
-            if (!isBlank) { bottom = y; break; }
-        }
-        // 加一点边距
+        // 内容两侧留 5px，避免裁到笔画
         const margin = Math.round(5 / scale);
         left = Math.max(0, left - margin);
         right = Math.min(w - 1, right + margin);
-        top = Math.max(0, top - margin);
-        bottom = Math.min(h - 1, bottom + margin);
         return {
             left: Math.round(left / scale),
-            top: Math.round(top / scale),
             right: Math.round(right / scale),
-            bottom: Math.round(bottom / scale),
             origW: img.width,
             origH: img.height
         };
+    },
+    // 左右各需裁掉多少像素
+    cropAmounts(bounds) {
+        return {
+            left: Math.max(0, bounds.left),
+            right: Math.max(0, bounds.origW - bounds.right)
+        };
+    },
+    // 只有左右白边足够大才值得弹窗（几个像素的边不重编码）
+    shouldOfferCrop(bounds) {
+        const { left, right } = this.cropAmounts(bounds);
+        const minTrim = Math.max(12, Math.round(bounds.origW * 0.02));
+        return left >= minTrim || right >= minTrim;
     },
     // 裁剪图片
     cropImage(img, bounds) {
@@ -1594,10 +1582,9 @@ async function addImageToVersion(versionName, file) {
         showToast(`图片已从 ${formatSize(file.size)} 压缩至 ${result.sizeKB}KB`, '');
     }
 
-    // 自动检测裁剪边界
+    // 自动检测左右裁剪边界；上下保持原图
     const bounds = imageProcessor.detectCropBounds(result.img);
-    const needsCrop = bounds.left > 5 || bounds.top > 5 ||
-                      (bounds.origW - bounds.right) > 5 || (bounds.origH - bounds.bottom) > 5;
+    const needsCrop = imageProcessor.shouldOfferCrop(bounds);
 
     if (needsCrop) {
         // 弹出裁剪界面
@@ -1733,7 +1720,7 @@ function renderVersionImageGrid(versionName) {
             const result = await imageProcessor.processFile(file);
             if (result.wasCompressed) showToast(`已压缩至 ${result.sizeKB}KB`, '');
             const bounds = imageProcessor.detectCropBounds(result.img);
-            const needsCrop = bounds.left > 5 || (bounds.origW - bounds.right) > 5;
+            const needsCrop = imageProcessor.shouldOfferCrop(bounds);
             if (needsCrop) {
                 const cropped = await showCropModal(result.img, bounds);
                 if (cropped !== null) {
@@ -1774,12 +1761,31 @@ function renderVersionImageGrid(versionName) {
     });
 }
 
-// ==================== 图片裁剪弹窗 ====================
+// ==================== 图片裁剪弹窗（只裁左右白边） ====================
+let cropModalState = null;
+
+function closeCropModal(result) {
+    const state = cropModalState;
+    if (!state) return;
+    cropModalState = null;
+    $('cropModal').style.display = 'none';
+    state.resolve(result);
+}
+
 function showCropModal(img, autoBounds) {
+    // 若已有未关闭的弹窗，先按“保持原图”结束上一次
+    closeCropModal(null);
     return new Promise((resolve) => {
-        $('cropModal').style.display = 'flex';
+        const modal = $('cropModal');
         const canvas = $('cropCanvas');
-        const wrapper = canvas.parentElement;
+        const shadeLeft = $('cropShadeLeft');
+        const shadeRight = $('cropShadeRight');
+        const leftHandle = $('cropLeftHandle');
+        const rightHandle = $('cropRightHandle');
+        const info = $('cropInfo');
+
+        modal.style.display = 'flex';
+
         // 显示尺寸限制
         const maxW = Math.min(window.innerWidth * 0.9, 800);
         const maxH = Math.min(window.innerHeight * 0.5, 500);
@@ -1791,73 +1797,92 @@ function showCropModal(img, autoBounds) {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // 裁剪边界（在缩放后的坐标系中）
-        let bounds = {
-            left: Math.round(autoBounds.left * scale),
-            top: Math.round(autoBounds.top * scale),
-            right: Math.round(autoBounds.right * scale),
-            bottom: Math.round(autoBounds.bottom * scale)
+        // 裁剪边界只含左右；上下固定为整幅图
+        const minKeep = Math.max(24, Math.round(canvas.width * 0.05));
+        const bounds = {
+            left: Math.max(0, Math.min(canvas.width - minKeep, Math.round(autoBounds.left * scale))),
+            right: Math.min(canvas.width, Math.max(minKeep, Math.round(autoBounds.right * scale)))
         };
-
-        // 手柄定位更新
-        function updateHandles() {
-            const leftH = $('cropLeftHandle');
-            const rightH = $('cropRightHandle');
-            const topH = $('cropTopHandle');
-            const bottomH = $('cropBottomHandle');
-            leftH.style.left = bounds.left + 'px';
-            rightH.style.left = bounds.right + 'px';
-            topH.style.top = bounds.top + 'px';
-            bottomH.style.top = bounds.bottom + 'px';
-            $('cropInfo').textContent = `裁剪范围: ${Math.round(bounds.left/scale)}-${Math.round(bounds.right/scale)} × ${Math.round(bounds.top/scale)}-${Math.round(bounds.bottom/scale)} (原图: ${img.width}×${img.height})`;
+        if (bounds.right - bounds.left < minKeep) {
+            bounds.right = Math.min(canvas.width, bounds.left + minKeep);
         }
-        updateHandles();
 
-        // 拖拽处理
-        function makeDraggable(handleEl, axis) {
-            let dragging = false;
-            handleEl.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); });
-            handleEl.addEventListener('touchstart', (e) => { dragging = true; e.preventDefault(); });
-            const move = (clientX, clientY) => {
-                if (!dragging) return;
-                const rect = canvas.getBoundingClientRect();
-                const x = (clientX - rect.left) * (canvas.width / rect.width);
-                const y = (clientY - rect.top) * (canvas.height / rect.height);
-                if (axis === 'left') { bounds.left = Math.max(0, Math.min(bounds.right - 10, Math.round(x))); }
-                if (axis === 'right') { bounds.right = Math.min(canvas.width, Math.max(bounds.left + 10, Math.round(x))); }
-                if (axis === 'top') { bounds.top = Math.max(0, Math.min(bounds.bottom - 10, Math.round(y))); }
-                if (axis === 'bottom') { bounds.bottom = Math.min(canvas.height, Math.max(bounds.top + 10, Math.round(y))); }
-                updateHandles();
+        cropModalState = { resolve };
+
+        // 遮罩、滑块与信息更新
+        function update() {
+            shadeLeft.style.width = bounds.left + 'px';
+            shadeRight.style.left = bounds.right + 'px';
+            shadeRight.style.width = Math.max(0, canvas.width - bounds.right) + 'px';
+            leftHandle.style.left = bounds.left + 'px';
+            rightHandle.style.left = bounds.right + 'px';
+            const leftTrim = Math.round(bounds.left / scale);
+            const rightTrim = Math.round((canvas.width - bounds.right) / scale);
+            const keepPct = Math.round((bounds.right - bounds.left) / canvas.width * 100);
+            info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
+        }
+
+        // 左右滑块：鼠标/触摸拖动，方向键微调
+        function bindHandle(handle, side) {
+            handle.onpointerdown = (e) => {
+                e.preventDefault();
+                handle.setPointerCapture(e.pointerId);
+                handle.classList.add('dragging');
+                handle.focus();
+                handle.onpointermove = (ev) => {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+                    if (side === 'left') {
+                        bounds.left = Math.max(0, Math.min(bounds.right - minKeep, Math.round(x)));
+                    } else {
+                        bounds.right = Math.min(canvas.width, Math.max(bounds.left + minKeep, Math.round(x)));
+                    }
+                    update();
+                };
+                const stop = () => {
+                    handle.classList.remove('dragging');
+                    handle.onpointermove = null;
+                    handle.onpointerup = null;
+                    handle.onpointercancel = null;
+                    try { handle.releasePointerCapture(e.pointerId); } catch (_) { /* already released */ }
+                };
+                handle.onpointerup = stop;
+                handle.onpointercancel = stop;
             };
-            document.addEventListener('mousemove', (e) => move(e.clientX, e.clientY));
-            document.addEventListener('touchmove', (e) => move(e.touches[0].clientX, e.touches[0].clientY), { passive: false });
-            document.addEventListener('mouseup', () => { dragging = false; });
-            document.addEventListener('touchend', () => { dragging = false; });
+            handle.onkeydown = (e) => {
+                const delta = e.shiftKey ? 10 : 2;
+                if (e.key === 'ArrowLeft') {
+                    if (side === 'left') bounds.left = Math.max(0, bounds.left - delta);
+                    else bounds.right = Math.max(bounds.left + minKeep, bounds.right - delta);
+                } else if (e.key === 'ArrowRight') {
+                    if (side === 'left') bounds.left = Math.min(bounds.right - minKeep, bounds.left + delta);
+                    else bounds.right = Math.min(canvas.width, bounds.right + delta);
+                } else {
+                    return;
+                }
+                e.preventDefault();
+                update();
+            };
         }
-        makeDraggable($('cropLeftHandle'), 'left');
-        makeDraggable($('cropRightHandle'), 'right');
-        makeDraggable($('cropTopHandle'), 'top');
-        makeDraggable($('cropBottomHandle'), 'bottom');
+        bindHandle(leftHandle, 'left');
+        bindHandle(rightHandle, 'right');
+        update();
 
         // 按钮事件
         $('cropConfirmBtn').onclick = () => {
-            $('cropModal').style.display = 'none';
+            const left = Math.max(0, Math.min(img.width - 1, Math.round(bounds.left / scale)));
+            const right = Math.max(left + 1, Math.min(img.width, Math.round(bounds.right / scale)));
+            if (left === 0 && right >= img.width) { closeCropModal(null); return; }
             const croppedCanvas = imageProcessor.cropImage(img, {
-                left: Math.round(bounds.left / scale),
-                top: Math.round(bounds.top / scale),
-                right: Math.round(bounds.right / scale),
-                bottom: Math.round(bounds.bottom / scale)
+                left,
+                top: 0,
+                right,
+                bottom: img.height
             });
-            resolve(croppedCanvas.toDataURL('image/jpeg', 0.92));
+            closeCropModal(croppedCanvas.toDataURL('image/jpeg', 0.92));
         };
-        $('cropSkipBtn').onclick = () => {
-            $('cropModal').style.display = 'none';
-            resolve(null);
-        };
-        $('cropClose').onclick = () => {
-            $('cropModal').style.display = 'none';
-            resolve(null);
-        };
+        $('cropSkipBtn').onclick = () => closeCropModal(null);
+        $('cropClose').onclick = () => closeCropModal(null);
     });
 }
 
@@ -3102,7 +3127,7 @@ function bindGlobalEvents() {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             if ($('cropModal').style.display === 'flex') {
-                $('cropModal').style.display = 'none';
+                closeCropModal(null);
             } else if ($('modalOverlay').style.display === 'flex') {
                 hideModal();
             }

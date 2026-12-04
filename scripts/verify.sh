@@ -31,6 +31,7 @@ if [ "${1:-}" = "--ui" ]; then
     exit 1
   fi
   python3 tests/ui_check.py "http://127.0.0.1:${PORT}/"
+  python3 tests/admin_crop_check.py "http://127.0.0.1:${PORT}/"
 fi
 
 echo "OK: verify passed"

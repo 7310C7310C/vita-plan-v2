@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex, nofollow">
     <title>管理后台 - 复活计划乐队</title>
-    <link rel="stylesheet" href="admin.css?v=20260802030000">
+    <link rel="stylesheet" href="admin.css?v=20261204150000">
 </head>
 <body>
 
@@ -164,32 +164,34 @@
 <!-- ==================== Toast 容器 ==================== -->
 <div class="toast-container" id="toastContainer"></div>
 
-<!-- ==================== 图片裁剪模态框 ==================== -->
-<div id="cropModal" class="crop-modal" style="display:none;">
+<!-- ==================== 图片裁剪模态框（只裁左右白边） ==================== -->
+<div id="cropModal" class="crop-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
     <div class="crop-modal-content">
         <div class="crop-modal-header">
-            <h3>✂️ 裁剪图片</h3>
-            <button class="crop-close" id="cropClose">×</button>
+            <h3 id="cropTitle">✂️ 裁剪左右白边</h3>
+            <button class="crop-close" id="cropClose" aria-label="关闭">×</button>
         </div>
-        <div class="crop-hint">
-            💡 乐谱图片通常四周有较多空白边距，裁剪掉左右多余的空白后，在平板等设备上能看到更大的乐谱内容，阅读更舒适。
-        </div>
+        <p class="crop-hint">自动检测到左右白边。拖动两侧的白色滑块调整保留范围；上下边缘保持不变。</p>
         <div class="crop-canvas-wrapper">
             <canvas id="cropCanvas"></canvas>
-            <div class="crop-left-handle" id="cropLeftHandle"></div>
-            <div class="crop-right-handle" id="cropRightHandle"></div>
-            <div class="crop-top-handle" id="cropTopHandle"></div>
-            <div class="crop-bottom-handle" id="cropBottomHandle"></div>
+            <div class="crop-shade" id="cropShadeLeft"></div>
+            <div class="crop-shade" id="cropShadeRight"></div>
+            <button type="button" class="crop-handle crop-handle-left" id="cropLeftHandle" aria-label="左边界，左右拖动调整" title="左右拖动调整左边界">
+                <span class="crop-handle-grip" aria-hidden="true">⇔</span>
+            </button>
+            <button type="button" class="crop-handle crop-handle-right" id="cropRightHandle" aria-label="右边界，左右拖动调整" title="左右拖动调整右边界">
+                <span class="crop-handle-grip" aria-hidden="true">⇔</span>
+            </button>
         </div>
         <div class="crop-actions">
-            <span class="crop-info" id="cropInfo">拖动边界线调整裁剪范围</span>
-            <button class="crop-btn cancel" id="cropSkipBtn">跳过裁剪</button>
-            <button class="crop-btn confirm" id="cropConfirmBtn">✂️ 确认裁剪</button>
+            <span class="crop-info" id="cropInfo">拖动滑块调整保留范围</span>
+            <button class="crop-btn cancel" id="cropSkipBtn">保持原图</button>
+            <button class="crop-btn confirm" id="cropConfirmBtn">应用裁剪</button>
         </div>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-<script src="admin.js?v=20261020183000"></script>
+<script src="admin.js?v=20261204150000"></script>
 </body>
 </html>

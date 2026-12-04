@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Admin image-crop invariants.
+
+- Auto-detection only considers left/right white margins; top/bottom stay intact.
+- The modal exposes two draggable side handles (no top/bottom handles).
+- Applying the crop keeps the full image height and trims the sides.
+- Esc resolves the crop promise with "keep original" instead of hanging.
+
+Usage: python3 tests/admin_crop_check.py http://127.0.0.1:8080/
+Requires playwright (pip install playwright && playwright install chromium).
+"""
+from __future__ import annotations
+
+import re
+import sys
+
+from playwright.sync_api import sync_playwright
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080/").rstrip("/") + "/"
+errors: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    if not cond:
+        errors.append(msg)
+
+
+def open_crop_modal(page, width: int = 600, height: int = 800, left: int = 120, right: int = 480) -> None:
+    """Draw a synthetic score (staff lines only between `left` and `right`) and open the crop modal."""
+    page.evaluate(
+        """async ({width, height, left, right}) => {
+            const c = document.createElement('canvas');
+            c.width = width;
+            c.height = height;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = '#000';
+            for (let y = Math.round(height * 0.1); y < height * 0.95; y += 40) {
+                ctx.fillRect(left, y, right - left, 2);
+            }
+            const img = new Image();
+            img.src = c.toDataURL('image/png');
+            await img.decode();
+            window.__cropImg = img;
+            window.__cropAuto = imageProcessor.detectCropBounds(img);
+            window.__cropPromise = showCropModal(img, window.__cropAuto);
+        }""",
+        {"width": width, "height": height, "left": left, "right": right},
+    )
+    page.wait_for_function("() => document.getElementById('cropModal').style.display === 'flex'")
+
+
+def main() -> int:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=["--no-sandbox"])
+        page = browser.new_page(viewport={"width": 1400, "height": 1000})
+        page.on("pageerror", lambda e: errors.append(f"page error: {e}"))
+        page.goto(BASE + "admin/", wait_until="load", timeout=60000)
+        page.wait_for_function(
+            "() => typeof imageProcessor === 'object' && typeof showCropModal === 'function'"
+        )
+
+        # --- 1. Auto-detect: left/right only -------------------------------
+        open_crop_modal(page)
+        auto = page.evaluate("() => window.__cropAuto")
+        check("top" not in auto and "bottom" not in auto, f"auto bounds must not contain top/bottom: {auto}")
+        check(100 <= auto.get("left", -1) <= 125, f"auto left unexpected: {auto}")
+        check(475 <= auto.get("right", -1) <= 505, f"auto right unexpected: {auto}")
+        check(page.evaluate("() => imageProcessor.shouldOfferCrop(window.__cropAuto)") is True,
+              "side margins should offer crop")
+
+        # --- 2. Modal affordances -----------------------------------------
+        check(page.locator("#cropTopHandle").count() == 0, "top crop handle must be absent")
+        check(page.locator("#cropBottomHandle").count() == 0, "bottom crop handle must be absent")
+        check(page.locator("#cropLeftHandle").is_visible() and page.locator("#cropRightHandle").is_visible(),
+              "left/right handles must be visible")
+        check(page.locator(".crop-handle-grip").count() == 2, "both side handles need a visible grip")
+        hint = page.locator(".crop-hint").inner_text()
+        check("上下边缘保持不变" in hint, f"hint must say top/bottom stay intact: {hint!r}")
+        info = page.locator("#cropInfo").inner_text()
+        check("左侧裁去" in info and "右侧裁去" in info, f"crop info unclear: {info!r}")
+        shade_w = page.evaluate(
+            "() => document.getElementById('cropShadeLeft').getBoundingClientRect().width"
+        )
+        check(shade_w > 40, f"left shade should cover the detected margin, got {shade_w}")
+
+        # --- 3. Drag the left handle inward -------------------------------
+        box = page.locator("#cropLeftHandle").bounding_box()
+        check(box is not None and box["width"] > 0, "left handle has no hit box")
+        if box:
+            x = box["x"] + box["width"] / 2
+            y = box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x + 30, y, steps=6)
+            page.mouse.up()
+            page.wait_for_timeout(100)
+            dragged_w = page.evaluate(
+                "() => document.getElementById('cropShadeLeft').getBoundingClientRect().width"
+            )
+            check(20 <= dragged_w - shade_w <= 45,
+                  f"left drag should move handle ~30px, before={shade_w} after={dragged_w}")
+            info = page.locator("#cropInfo").inner_text()
+            m = re.search(r"左侧裁去 (\d+)px", info)
+            scale = page.evaluate(
+                "() => document.getElementById('cropCanvas').getBoundingClientRect().width / 600"
+            )
+            check(m is not None and abs(int(m.group(1)) - round(dragged_w / scale)) <= 3,
+                  f"crop info should follow drag: {info!r} shade={dragged_w} scale={scale}")
+
+        # --- 4. Apply: full height, trimmed sides -------------------------
+        page.locator("#cropConfirmBtn").click()
+        result = page.evaluate(
+            """async () => {
+                const url = await window.__cropPromise;
+                if (!url) return null;
+                const img = new Image();
+                img.src = url;
+                await img.decode();
+                return {width: img.width, height: img.height};
+            }"""
+        )
+        check(result is not None, "apply must resolve with a cropped image")
+        if result:
+            check(result["height"] == 800, f"crop must keep full height, got {result}")
+            check(280 <= result["width"] <= 380, f"crop width unexpected: {result}")
+        check(page.locator("#cropModal").is_hidden(), "modal must close after apply")
+
+        # --- 5. Esc = keep original, promise must resolve -----------------
+        open_crop_modal(page)
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
+        escaped = page.evaluate("async () => (await window.__cropPromise) === null")
+        check(escaped is True, "Esc must resolve crop modal with null (keep original)")
+
+        # --- 6. Top/bottom-only white margins must not offer crop ----------
+        blank = page.evaluate(
+            """async () => {
+                const c = document.createElement('canvas');
+                c.width = 600;
+                c.height = 800;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, 600, 800);
+                ctx.fillStyle = '#000';
+                for (let y = 120; y < 700; y += 40) ctx.fillRect(0, y, 600, 2);
+                const img = new Image();
+                img.src = c.toDataURL('image/png');
+                await img.decode();
+                const b = imageProcessor.detectCropBounds(img);
+                return {offer: imageProcessor.shouldOfferCrop(b), left: b.left, right: b.right};
+            }"""
+        )
+        check(blank["offer"] is False, f"top/bottom-only margins must not offer crop: {blank}")
+        check(blank["left"] == 0 and blank["right"] >= 598,
+              f"full-width content must keep left/right untouched: {blank}")
+
+        browser.close()
+
+    if errors:
+        print("FAIL: admin crop checks")
+        for e in errors:
+            print(" -", e)
+        return 1
+    print("OK: admin crop checks (left/right only, draggable handles, full height)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

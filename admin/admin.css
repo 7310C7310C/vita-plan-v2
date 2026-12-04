@@ -697,7 +697,7 @@ input, select, textarea {
 @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
 
-/* ==================== 裁剪模态框 ==================== */
+/* ==================== 裁剪模态框（只裁左右白边） ==================== */
 .crop-modal {
     position: fixed;
     top: 0; left: 0;
@@ -720,34 +720,84 @@ input, select, textarea {
     gap: 10px;
 }
 .crop-modal-header { display: flex; justify-content: space-between; align-items: center; }
-.crop-modal-header h3 { color: #fff; font-size: 1rem; }
-.crop-close { background: none; color: #fff; font-size: 1.5rem; padding: 0 6px; }
-.crop-hint { color: #aaa; font-size: 0.78rem; line-height: 1.4; }
+.crop-modal-header h3 { color: #fff; font-size: 1rem; margin: 0; }
+.crop-close { background: none; border: 0; color: #fff; font-size: 1.5rem; line-height: 1; padding: 0 6px; cursor: pointer; }
+.crop-hint { color: #bbb; font-size: 0.8rem; line-height: 1.45; margin: 0; }
 .crop-canvas-wrapper {
     position: relative;
+    align-self: center;
     overflow: hidden;
     border: 1px solid #444;
     border-radius: 4px;
     touch-action: none;
+    user-select: none;
 }
-.crop-canvas-wrapper canvas { display: block; max-width: 100%; max-height: 60vh; }
-.crop-left-handle, .crop-right-handle, .crop-top-handle, .crop-bottom-handle {
+.crop-canvas-wrapper canvas { display: block; }
+.crop-shade {
     position: absolute;
-    background: rgba(255,255,255,0.5);
-    z-index: 10;
-    cursor: ew-resize;
+    top: 0; bottom: 0;
+    width: 0;
+    background: rgba(0,0,0,0.55);
+    pointer-events: none;
+    z-index: 5;
 }
-.crop-left-handle, .crop-right-handle { top: 0; width: 6px; height: 100%; }
-.crop-left-handle { left: 0; }
-.crop-right-handle { right: 0; }
-.crop-top-handle, .crop-bottom-handle { left: 0; height: 6px; width: 100%; cursor: ns-resize; }
-.crop-top-handle { top: 0; }
-.crop-bottom-handle { bottom: 0; }
+#cropShadeLeft { left: 0; }
+#cropShadeRight { left: 0; }
+.crop-handle {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 28px;
+    transform: translateX(-50%);
+    background: transparent;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    cursor: ew-resize;
+    touch-action: none;
+    z-index: 10;
+}
+.crop-handle::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 50%;
+    margin-left: -2px;
+    width: 4px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.45);
+}
+.crop-handle-grip {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px; height: 46px;
+    border-radius: 10px;
+    background: #fff;
+    color: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    pointer-events: none;
+}
+.crop-handle-left .crop-handle-grip { left: calc(50% + 5px); }
+.crop-handle-right .crop-handle-grip { right: calc(50% + 5px); }
+.crop-handle.dragging .crop-handle-grip { background: #ffd166; }
+.crop-handle:focus-visible { outline: none; }
+.crop-handle:focus-visible .crop-handle-grip { box-shadow: 0 0 0 3px var(--primary), 0 2px 10px rgba(0,0,0,0.5); }
 .crop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.crop-info { color: #aaa; font-size: 0.78rem; flex: 1; }
-.crop-btn { padding: 10px 18px; border-radius: var(--radius-xs); font-size: 0.85rem; font-weight: 600; }
+.crop-info { color: #bbb; font-size: 0.8rem; flex: 1 1 220px; }
+.crop-btn { padding: 10px 18px; border: 0; border-radius: var(--radius-xs); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .crop-btn.cancel { background: #555; color: #fff; }
 .crop-btn.confirm { background: var(--success); color: #fff; }
+@media (max-width: 560px) {
+    .crop-actions { width: 100%; }
+    .crop-info { flex: 1 0 100%; }
+    .crop-btn { flex: 1; }
+}
 
 /* ==================== 乐谱预览弹窗 ==================== */
 .preview-modal {

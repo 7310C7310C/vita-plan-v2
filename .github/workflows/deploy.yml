@@ -74,6 +74,7 @@ jobs:
             sleep 0.2
           done
           python3 tests/ui_check.py http://127.0.0.1:8080/
+          python3 tests/admin_crop_check.py http://127.0.0.1:8080/
 
   deploy:
     needs: validate
