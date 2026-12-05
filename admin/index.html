@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex, nofollow">
     <title>管理后台 - 复活计划乐队</title>
-    <link rel="stylesheet" href="admin.css?v=20261205130000">
+    <link rel="stylesheet" href="admin.css?v=20261205140000">
 </head>
 <body>
 
@@ -164,21 +164,18 @@
 <!-- ==================== Toast 容器 ==================== -->
 <div class="toast-container" id="toastContainer"></div>
 
-<!-- ==================== 图片裁剪模态框（只裁左右白边） ==================== -->
-<div id="cropModal" class="crop-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
-    <div class="crop-modal-content">
-        <div class="crop-modal-header">
-            <h3 id="cropTitle">✂️ 裁剪范围</h3>
-            <button class="crop-close" id="cropClose" aria-label="关闭">×</button>
-        </div>
-        <p class="crop-hint">拖动四边滑块调整保留范围，上下默认在图片边缘。</p>
-        <div class="crop-canvas-area">
-            <div class="crop-canvas-wrapper" id="cropCropper"></div>
+<!-- ==================== 图片裁剪模态框（全屏工作区，尽量放大图片） ==================== -->
+<div id="cropModal" class="crop-modal" style="display:none;" role="dialog" aria-modal="true" aria-label="裁剪范围">
+    <div class="crop-workspace">
+        <div class="crop-stage">
+            <div class="crop-canvas-area">
+                <div class="crop-canvas-wrapper" id="cropCropper"></div>
+            </div>
         </div>
         <div class="crop-actions">
-            <span class="crop-info" id="cropInfo">拖动滑块调整保留范围</span>
-            <button class="crop-btn cancel" id="cropSkipBtn">保持原图</button>
-            <button class="crop-btn confirm" id="cropConfirmBtn">应用裁剪</button>
+            <span class="crop-info" id="cropInfo">正在准备裁剪…</span>
+            <button class="crop-btn cancel" id="cropSkipBtn">取消</button>
+            <button class="crop-btn confirm" id="cropConfirmBtn" disabled>应用裁剪</button>
         </div>
     </div>
 </div>
@@ -206,6 +203,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script src="vendor/cropperjs/cropper.min.js?v=2.3.1"></script>
-<script src="admin.js?v=20261205130000"></script>
+<script src="admin.js?v=20261205140000"></script>
 </body>
 </html>

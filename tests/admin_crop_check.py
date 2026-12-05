@@ -78,15 +78,15 @@ def main() -> int:
         layout = page.evaluate(
             """() => {
                 const h = document.getElementById('cropCropper').getBoundingClientRect();
-                const c = document.querySelector('.crop-modal-content').getBoundingClientRect();
+                const c = document.querySelector('.crop-workspace').getBoundingClientRect();
                 return {vw: innerWidth, vh: innerHeight,
                         host: {w: h.width, h: h.height, top: h.top, bottom: h.bottom},
                         content: {top: c.top, bottom: c.bottom}};
             }"""
         )
-        check(layout["host"]["h"] >= layout["vh"] * 0.75,
-              f"crop preview should use most of the viewport height: {layout}")
-        check(layout["host"]["w"] >= layout["vw"] * 0.35,
+        check(layout["host"]["h"] >= layout["vh"] * 0.9,
+              f"crop preview should use almost all viewport height: {layout}")
+        check(layout["host"]["w"] >= layout["vw"] * 0.48,
               f"crop preview should be large horizontally too: {layout}")
         check(layout["content"]["top"] >= 0 and layout["content"]["bottom"] <= layout["vh"],
               f"crop modal must fit inside the viewport: {layout}")
@@ -112,8 +112,6 @@ def main() -> int:
               "top/bottom handles need horizontal grips")
         check(page.evaluate("() => !!document.querySelector('#cropCropper cropper-shade')"),
               "cropper shade must exist")
-        hint = page.locator(".crop-hint").inner_text()
-        check("上下默认在图片边缘" in hint, f"hint must say top/bottom default at edges: {hint!r}")
         info = page.locator("#cropInfo").inner_text()
         check("左 " in info and "上 " in info and "下 " in info, f"crop info unclear: {info!r}")
         default_geom = page.evaluate(
@@ -450,7 +448,9 @@ def main() -> int:
         page.keyboard.press("Escape")
         page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
 
-        # --- 5. Esc / keep-original / close must resolve null --------------
+        # --- 5. Esc / cancel must resolve null -----------------------------
+        check(page.locator("#cropSkipBtn").inner_text().strip() == "取消",
+              "bottom bar should offer a clear cancel button")
         open_crop_modal(page)
         page.keyboard.press("Escape")
         page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
@@ -460,12 +460,7 @@ def main() -> int:
         open_crop_modal(page)
         page.locator("#cropSkipBtn").click()
         kept = page.evaluate("async () => (await window.__cropPromise) === null")
-        check(kept is True, "keep-original button must resolve with null")
-
-        open_crop_modal(page)
-        page.locator("#cropClose").click()
-        closed = page.evaluate("async () => (await window.__cropPromise) === null")
-        check(closed is True, "close button must resolve with null")
+        check(kept is True, "cancel button must resolve with null")
 
         # --- 6. Top/bottom-only white margins must not offer crop ----------
         blank = page.evaluate(
@@ -522,7 +517,7 @@ def main() -> int:
         def fit_probe(page):
             return page.evaluate(
                 """() => {
-                    const c = document.querySelector('.crop-modal-content').getBoundingClientRect();
+                    const c = document.querySelector('.crop-workspace').getBoundingClientRect();
                     const a = document.querySelector('.crop-actions').getBoundingClientRect();
                     const b = document.getElementById('cropConfirmBtn').getBoundingClientRect();
                     const h = document.getElementById('cropCropper').getBoundingClientRect();
@@ -557,7 +552,7 @@ def main() -> int:
         start_fit = fit_probe(page)
         page.set_viewport_size({"width": 844, "height": 390})
         page.wait_for_function(
-            "() => document.getElementById('cropCropper').offsetHeight < 300", timeout=5000
+            "() => document.getElementById('cropCropper').offsetHeight < 400", timeout=5000
         )
         page.wait_for_timeout(150)
         landscape = page.evaluate(

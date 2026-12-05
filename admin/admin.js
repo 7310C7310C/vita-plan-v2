@@ -1851,8 +1851,8 @@ function renderVersionImageGrid(versionName) {
     });
 }
 
-// ==================== 图片裁剪弹窗（只裁左右白边） ====================
-// 使用 Cropper.js v2 的 selection/handle 负责拖拽；这里只保留左右两个全高手柄。
+// ==================== 图片裁剪弹窗（全屏，四边手柄） ====================
+// 使用 Cropper.js v2 的 selection/handle 负责拖拽；图片区占满除底部操作条外的视口。
 let cropModalState = null;
 
 function closeCropModal(result) {
@@ -1874,12 +1874,10 @@ function showCropModal(img, autoBounds) {
     return new Promise((resolve) => {
         const modal = $('cropModal');
         const host = $('cropCropper');
-        const content = modal.querySelector('.crop-modal-content');
         const area = modal.querySelector('.crop-canvas-area');
         const info = $('cropInfo');
         const confirmBtn = $('cropConfirmBtn');
         const skipBtn = $('cropSkipBtn');
-        const closeBtn = $('cropClose');
 
         modal.style.display = 'flex';
         info.textContent = '正在准备裁剪…';
@@ -1890,7 +1888,6 @@ function showCropModal(img, autoBounds) {
 
         // 关闭类操作在初始化完成前也必须可用
         skipBtn.onclick = () => closeCropModal(null);
-        closeBtn.onclick = () => closeCropModal(null);
 
         const aspect = img.width / img.height;
         let cropper = null;
@@ -1903,19 +1900,8 @@ function showCropModal(img, autoBounds) {
         let activeAction = null;
         let resizeFrame = 0;
 
-        // 按视口分配：header/hint/actions 之外的高度全给图片，宽度按图片比例
+        // 图片区占满底部操作条之外的全部空间；图片按比例尽量放大
         function applyLayout() {
-            const vpW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
-            const vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-            modal.classList.toggle('crop-compact', vpH < 560);
-            const cs = getComputedStyle(content);
-            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-            const maxContentW = vpW * 0.98;
-            const maxContentH = vpH * 0.96;
-            const tentativeW = Math.min(maxContentW, Math.max(260, maxContentH * aspect + padX));
-            content.style.width = Math.round(tentativeW) + 'px';
-
-            // area 是 flex:1；先定宽度，再量它实际剩下的高宽
             const availW = Math.max(1, area.clientWidth);
             const availH = Math.max(1, area.clientHeight);
             const dispW = Math.max(1, Math.min(availW, availH * aspect));

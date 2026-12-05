@@ -698,30 +698,30 @@ input, select, textarea {
 @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
 
-/* ==================== 裁剪模态框（只裁左右白边） ==================== */
+/* ==================== 裁剪模态框（全屏，图片尽量大） ==================== */
 .crop-modal {
     position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    background: rgba(0,0,0,0.85);
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: #0b0b0b;
     z-index: 300;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
+    overflow: hidden;
 }
-.crop-modal-content {
-    background: #1a1a1a;
-    border-radius: var(--radius);
-    padding: 12px;
-    max-width: 98vw;
-    height: calc(100vh - 16px);
-    height: calc(100dvh - 16px);
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
+.crop-workspace {
+    width: 100%;
+    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    overflow: hidden;
+}
+/* 图片区占满除底部操作条之外的全部空间 */
+.crop-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 8px 8px 0;
+    display: flex;
+    overflow: hidden;
 }
 .crop-canvas-area {
     flex: 1 1 auto;
@@ -731,10 +731,6 @@ input, select, textarea {
     justify-content: center;
     overflow: hidden;
 }
-.crop-modal-header { display: flex; justify-content: space-between; align-items: center; }
-.crop-modal-header h3 { color: #fff; font-size: 1rem; margin: 0; }
-.crop-close { background: none; border: 0; color: #fff; font-size: 1.5rem; line-height: 1; padding: 0 6px; cursor: pointer; }
-.crop-hint { color: #bbb; font-size: 0.8rem; line-height: 1.45; margin: 0; }
 .crop-canvas-wrapper {
     position: relative;
     align-self: center;
@@ -742,7 +738,7 @@ input, select, textarea {
     overflow: hidden;
     border-radius: 4px;
     background: #111;
-    box-shadow: 0 0 0 1px #444;
+    box-shadow: 0 0 0 1px #333;
     touch-action: none;
     user-select: none;
 }
@@ -756,8 +752,7 @@ input, select, textarea {
 .crop-canvas-wrapper cropper-selection {
     --theme-color: var(--success);
 }
-/* 四边各一个拖拽手柄；手柄整体放在 selection 内侧，
-   拖到图片边缘时白色滑块仍完整可见，不会被容器裁掉 */
+/* 四边各一个拖拽手柄；手柄整体放在 selection 内侧，到边缘仍完整可见 */
 .crop-canvas-wrapper cropper-handle[action="e-resize"] {
     right: 0 !important;
     width: 36px !important;
@@ -821,25 +816,46 @@ input, select, textarea {
 .crop-canvas-wrapper cropper-handle:focus-visible .crop-grip {
     box-shadow: 0 0 0 3px var(--primary), 0 2px 12px rgba(0,0,0,0.55);
 }
-.crop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.crop-info { color: #bbb; font-size: 0.8rem; flex: 1 1 220px; }
-.crop-btn { padding: 10px 18px; border: 0; border-radius: var(--radius-xs); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
-.crop-btn.cancel { background: #555; color: #fff; }
+/* 底部只留一条紧凑操作栏；信息在一行内省略，不挤占图片 */
+.crop-actions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: #111;
+    border-top: 1px solid #262626;
+}
+.crop-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #b9b9b9;
+    font-size: 0.72rem;
+}
+.crop-btn {
+    flex: 0 0 auto;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.crop-btn.cancel { background: #333; color: #fff; }
 .crop-btn.confirm { background: var(--success); color: #fff; }
 .crop-btn:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 560px) {
-    .crop-actions { width: 100%; }
-    .crop-info { flex: 1 0 100%; }
-    .crop-btn { flex: 1; }
+    .crop-stage { padding: 6px 6px 0; }
+    .crop-actions {
+        gap: 8px;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    }
+    .crop-info { font-size: 0.68rem; }
+    .crop-btn { padding: 9px 14px; }
 }
-
-/* 短视口（手机横屏/小窗）：隐藏提示、收紧间距，保证按钮始终在视口内 */
-.crop-modal.crop-compact .crop-hint { display: none; }
-.crop-modal.crop-compact .crop-modal-content { padding: 8px; gap: 6px; }
-.crop-modal.crop-compact .crop-modal-header h3 { font-size: 0.92rem; }
-.crop-modal.crop-compact .crop-close { font-size: 1.3rem; }
-.crop-modal.crop-compact .crop-info { font-size: 0.72rem; }
-.crop-modal.crop-compact .crop-btn { padding: 8px 12px; font-size: 0.8rem; }
 
 /* ==================== 乐谱预览弹窗 ==================== */
 .preview-modal {
