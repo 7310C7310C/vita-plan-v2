@@ -410,6 +410,46 @@ def main() -> int:
                   f"vertical crop height should be reduced: {vres}")
             check(280 <= vres["width"] <= 380, f"vertical crop width should match horizontal selection: {vres}")
 
+        # --- 4e. At min height, left/right handles must still work ---------
+        page.set_viewport_size({"width": 1366, "height": 768})
+        page.reload(wait_until="load")
+        open_crop_modal(page)
+        # n down to min, s up to min
+        for action, dy in [("n-resize", 500), ("s-resize", -500)]:
+            box = page.locator(f'#cropCropper cropper-handle[action="{action}"]').bounding_box()
+            x = box["x"] + box["width"] * 0.5
+            y = box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x, y + dy, steps=10)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+        min_h = page.evaluate(
+            "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+            " return {x:s.x, y:s.y, w:s.width, h:s.height}; }"
+        )
+        check(abs(min_h["h"] - 118) <= 2, f"vertical minimum should be ~118px: {min_h}")
+
+        # left handle at selection middle must still be draggable
+        box = page.locator('#cropCropper cropper-handle[action="w-resize"]').bounding_box()
+        x = box["x"] + box["width"] / 2
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 30, y, steps=6)
+        page.mouse.up()
+        page.wait_for_timeout(150)
+        after_h = page.evaluate(
+            "() => { const s=document.querySelector('#cropCropper cropper-selection');"
+            " return {x:s.x, y:s.y, w:s.width, h:s.height}; }"
+        )
+        check(18 <= min_h["w"] - after_h["w"] <= 45,
+              f"left handle must still work at min height: before={min_h} after={after_h}")
+        check(abs(after_h["h"] - min_h["h"]) < 1 and abs(after_h["y"] - min_h["y"]) < 1,
+              f"horizontal drag at min height must not change y/height: before={min_h} after={after_h}")
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
+
         # --- 5. Esc / keep-original / close must resolve null --------------
         open_crop_modal(page)
         page.keyboard.press("Escape")

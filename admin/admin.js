@@ -1857,8 +1857,10 @@ function showCropModal(img, autoBounds) {
                 imgY: ir.top - cr.top,
                 imgW: ir.width,
                 imgH: ir.height,
-                minKeep: Math.max(72, Math.round(ir.width * 0.1)),
-                minKeepY: Math.max(72, Math.round(ir.height * 0.1))
+                // 横向 72px 保证左右手柄可点；纵向 118px 让 n/s 手柄之间
+                // 仍留出 e/w 手柄可点的中段（36 + 46 + 36）
+                minKeep: Math.min(ir.width, Math.max(72, Math.round(ir.width * 0.1))),
+                minKeepY: Math.min(ir.height, Math.max(118, Math.round(ir.height * 0.1)))
             };
         }
 
