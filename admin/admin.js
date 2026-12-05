@@ -1676,6 +1676,7 @@ function renderVersionImageGrid(versionName) {
             ${img ? `<img src="data:image/jpeg;base64,${img}" alt="第${idx+1}页" class="uploaded-thumb" data-img="${img}" style="cursor:pointer;">` : '<span style="color:#999;font-size:0.7rem;">加载中...</span>'}
             <div class="slot-label">第${idx+1}页</div>
             <div class="slot-actions">
+                <button class="slot-crop-btn" data-idx="${idx}" title="重新裁剪这张图片">裁剪</button>
                 <span style="position:relative;flex:1;">
                     <button class="slot-replace-btn" style="width:100%;">替换</button>
                     <input type="file" accept="image/*" class="slot-file-input" data-idx="${idx}" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0;">
@@ -1696,6 +1697,32 @@ function renderVersionImageGrid(versionName) {
             overlay.querySelector('.preview-close').onclick = () => overlay.remove();
             overlay.addEventListener('click', (ev) => { if (ev.target === overlay) overlay.remove(); });
             document.body.appendChild(overlay);
+        });
+    });
+
+    // 重新裁剪：误关裁剪弹窗后，可从图片格重新打开
+    grid.querySelectorAll('.slot-crop-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const idx = parseInt(btn.dataset.idx, 10);
+            const list = window._songEditImages[versionName] || [];
+            const base64 = list[idx];
+            if (!base64 || Number.isNaN(idx)) return;
+            let image;
+            try {
+                image = await imageProcessor.loadImage('data:image/jpeg;base64,' + base64);
+            } catch (_) {
+                showToast('图片加载失败', 'error');
+                return;
+            }
+            const bounds = imageProcessor.detectCropBounds(image);
+            const cropped = await showCropModal(image, bounds);
+            if (cropped === null) return; // 关闭/保持原图，不改动
+            const cImg = await imageProcessor.loadImage(cropped);
+            const comp = await imageProcessor.toJpegBlob(cImg);
+            window._songEditImages[versionName][idx] = await imageProcessor.blobToBase64(comp.blob);
+            renderVersionImageGrid(versionName);
+            showToast('裁剪已更新', 'success');
         });
     });
 

@@ -592,6 +592,86 @@ def main() -> int:
               f"resize larger: actions must stay visible: {big}")
         page.keyboard.press("Escape")
 
+        # --- 10. Re-crop after closing: per-image crop button --------------
+        page.set_viewport_size({"width": 1400, "height": 1000})
+        page.reload(wait_until="load")
+        page.wait_for_function("() => typeof renderVersionImageGrid === 'function'")
+        page.evaluate(
+            """async () => {
+                window.updateAddVersionButton = () => {};
+                const c = document.createElement('canvas');
+                c.width = 1200;
+                c.height = 1600;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1200, 1600);
+                ctx.fillStyle = '#000';
+                for (let y = 160; y < 1520; y += 80) ctx.fillRect(240, y, 720, 4);
+                const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+                window.__origB64 = b64;
+                window._songEditImages = {'原谱': [b64]};
+                window._songEditVersions = ['原谱'];
+                const grid = document.createElement('div');
+                grid.className = 'image-grid';
+                grid.dataset.version = '原谱';
+                grid.style.cssText = 'width:360px;position:fixed;top:50px;left:50px;z-index:1;';
+                document.body.appendChild(grid);
+                renderVersionImageGrid('原谱');
+            }"""
+        )
+        page.wait_for_selector(".slot-crop-btn")
+        check(page.locator(".slot-crop-btn").count() == 1, "image slot must offer a crop button")
+        check("重新裁剪" in (page.locator(".slot-crop-btn").get_attribute("title") or ""),
+              "crop button needs a clear title")
+
+        # open, then close accidentally -> image unchanged
+        page.locator(".slot-crop-btn").click()
+        page.wait_for_function(
+            """() => {
+                const sel = document.querySelector('#cropCropper cropper-selection');
+                const btn = document.getElementById('cropConfirmBtn');
+                return !!(sel && sel.width > 0 && btn && !btn.disabled);
+            }""",
+            timeout=15000,
+        )
+        crop_info = page.locator("#cropInfo").inner_text()
+        check("上 0" in crop_info and "下 0" in crop_info,
+              f"re-crop modal should default to full height: {crop_info!r}")
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
+        unchanged = page.evaluate(
+            "() => window._songEditImages['原谱'][0] === window.__origB64"
+        )
+        check(unchanged is True, "closing the re-crop modal must keep the original image")
+
+        # reopen and crop: thumbnail / stored image should be narrower
+        page.locator(".slot-crop-btn").click()
+        page.wait_for_function(
+            """() => {
+                const sel = document.querySelector('#cropCropper cropper-selection');
+                const btn = document.getElementById('cropConfirmBtn');
+                return !!(sel && sel.width > 0 && btn && !btn.disabled);
+            }""",
+            timeout=15000,
+        )
+        page.locator("#cropConfirmBtn").click()
+        page.wait_for_function(
+            """() => {
+                const img = document.querySelector('.image-grid .uploaded-thumb');
+                return img && img.complete && img.naturalWidth > 0 && img.naturalWidth < 1200;
+            }""",
+            timeout=20000,
+        )
+        recrop = page.evaluate(
+            """() => {
+                const img = document.querySelector('.image-grid .uploaded-thumb');
+                return {w: img.naturalWidth, h: img.naturalHeight,
+                        changed: window._songEditImages['原谱'][0] !== window.__origB64};
+            }"""
+        )
+        check(recrop["changed"] is True, f"re-crop must update the stored image: {recrop}")
+        check(recrop["w"] < 1200 and recrop["h"] == 1600,
+              f"re-crop should trim sides and keep height: {recrop}")
+
         browser.close()
 
     if errors:
