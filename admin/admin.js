@@ -1326,6 +1326,7 @@ function openSongEditor(catName, songId, isNew) {
     const existingVersions = song ? ['原谱', ...(song.versions || [])] : ['原谱'];
     window._songEditVersions = [...existingVersions];
     window._songEditImages = {};
+    window._songEditImageTokens = {};
     // 先添加原谱区域
     window._songEditImages['原谱'] = [];
     addVersionUploadBlock('原谱');
@@ -1566,6 +1567,7 @@ function addVersionUploadBlock(versionName) {
             $('modalConfirm').onclick = () => {
                 window._songEditVersions = window._songEditVersions.filter(v => v !== versionName);
                 delete window._songEditImages[versionName];
+                if (window._songEditImageTokens) delete window._songEditImageTokens[versionName];
                 block.remove();
                 updateAddVersionButton();
                 hideModal();
@@ -1607,7 +1609,9 @@ async function addImageToVersion(versionName, file) {
 
 function storeImageToVersion(versionName, base64, blob, sizeKB) {
     if (!window._songEditImages[versionName]) window._songEditImages[versionName] = [];
+    const tokens = ensureImageTokens(versionName);
     window._songEditImages[versionName].push(base64);
+    tokens.push(newImageToken());
     renderVersionImageGrid(versionName);
     // 更新添加版本按钮状态
     if (typeof updateAddVersionButton === 'function') updateAddVersionButton();
@@ -1652,6 +1656,7 @@ async function loadExistingImagesForEdit(catName, songId, song, versions, editSo
             }
         }
         window._songEditImages[version] = images;
+        resetImageTokens(version, images.length);
         snapshotMap[version] = snapImages;
         renderVersionImageGrid(version);
     }
@@ -1667,19 +1672,34 @@ async function loadExistingImagesForEdit(catName, songId, song, versions, editSo
     if (typeof updateAddVersionButton === 'function') updateAddVersionButton();
 }
 
-// 异步压缩期间图片可能被删除/替换导致索引移动；按原 base64 重新定位
-function findImageIndex(versionName, originalBase64, fallbackIdx) {
+// 每个图片槽位的唯一 token：异步操作期间图片被删除/替换/索引移动时仍能定位
+function newImageToken() {
+    return 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+
+function resetImageTokens(versionName, count) {
+    window._songEditImageTokens = window._songEditImageTokens || {};
+    window._songEditImageTokens[versionName] = Array.from({ length: count }, () => newImageToken());
+}
+
+function ensureImageTokens(versionName) {
+    window._songEditImageTokens = window._songEditImageTokens || {};
     const list = window._songEditImages[versionName] || [];
-    if (list[fallbackIdx] === originalBase64) return fallbackIdx;
-    return list.indexOf(originalBase64);
+    let tokens = window._songEditImageTokens[versionName];
+    if (!Array.isArray(tokens) || tokens.length !== list.length) {
+        tokens = list.map(() => newImageToken());
+        window._songEditImageTokens[versionName] = tokens;
+    }
+    return tokens;
 }
 
 function renderVersionImageGrid(versionName) {
     const grid = document.querySelector(`.image-grid[data-version="${CSS.escape(versionName)}"]`);
     if (!grid) return;
     const images = window._songEditImages[versionName] || [];
+    const tokens = ensureImageTokens(versionName);
     grid.innerHTML = images.map((img, idx) => `
-        <div class="image-slot filled">
+        <div class="image-slot filled" data-token="${tokens[idx] || ''}">
             ${img ? `<img src="data:image/jpeg;base64,${img}" alt="第${idx+1}页" class="uploaded-thumb" data-img="${img}" style="cursor:pointer;">` : '<span style="color:#999;font-size:0.7rem;">加载中...</span>'}
             <div class="slot-label">第${idx+1}页</div>
             <div class="slot-actions">
@@ -1712,9 +1732,11 @@ function renderVersionImageGrid(versionName) {
         btn.addEventListener('click', async (e) => {
             e.stopPropagation();
             const idx = parseInt(btn.dataset.idx, 10);
+            const token = btn.closest('.image-slot') && btn.closest('.image-slot').dataset.token;
             const list = window._songEditImages[versionName] || [];
             const original = list[idx];
-            if (!original || Number.isNaN(idx)) return;
+            if (!original || Number.isNaN(idx) || !token) return;
+            const findTarget = () => ensureImageTokens(versionName).indexOf(token);
             let image;
             try {
                 image = await imageProcessor.loadImage('data:image/jpeg;base64,' + original);
@@ -1722,11 +1744,11 @@ function renderVersionImageGrid(versionName) {
                 showToast('图片加载失败', 'error');
                 return;
             }
-            if (findImageIndex(versionName, original, idx) === -1) return;
+            if (findTarget() === -1) return;
             const bounds = imageProcessor.detectCropBounds(image);
             const cropped = await showCropModal(image, bounds);
             if (cropped === null) return; // 关闭/保持原图，不改动
-            if (findImageIndex(versionName, original, idx) === -1) {
+            if (findTarget() === -1) {
                 showToast('图片已变化，裁剪未保存', 'error');
                 return;
             }
@@ -1734,9 +1756,9 @@ function renderVersionImageGrid(versionName) {
                 const cImg = await imageProcessor.loadImage(cropped);
                 const comp = await imageProcessor.toJpegBlob(cImg);
                 const newBase64 = await imageProcessor.blobToBase64(comp.blob);
-                // 压缩期间可能删除了其他图导致索引左移；按原图重新定位
-                const target = findImageIndex(versionName, original, idx);
-                if (target === -1) {
+                // 压缩期间图片可能被删除/替换/索引移动；按唯一 token 定位
+                const target = findTarget();
+                if (target === -1 || window._songEditImages[versionName][target] !== original) {
                     showToast('图片已变化，裁剪未保存', 'error');
                     return;
                 }
@@ -1766,8 +1788,11 @@ function renderVersionImageGrid(versionName) {
         input.addEventListener('change', async (ev) => {
             const file = ev.target.files[0];
             const idx = parseInt(input.dataset.idx, 10);
-            if (!file || Number.isNaN(idx)) return;
+            const slot = input.closest('.image-slot');
+            const token = slot && slot.dataset.token;
+            if (!file || Number.isNaN(idx) || !token) { input.value = ''; return; }
             const original = (window._songEditImages[versionName] || [])[idx];
+            const findTarget = () => ensureImageTokens(versionName).indexOf(token);
             const result = await imageProcessor.processFile(file);
             if (result.wasCompressed) showToast(`已压缩至 ${result.sizeKB}KB`, '');
             const bounds = imageProcessor.detectCropBounds(result.img);
@@ -1781,11 +1806,16 @@ function renderVersionImageGrid(versionName) {
                     newBase64 = await imageProcessor.blobToBase64(comp.blob);
                 }
             }
-            // 异步处理期间如果其他图片被删除/替换，索引可能移动；按原图重新定位
-            const target = original
-                ? findImageIndex(versionName, original, idx)
-                : (idx < (window._songEditImages[versionName] || []).length ? idx : -1);
+            // 异步处理期间图片可能被删除/替换/索引移动；按唯一 token 定位
+            const target = findTarget();
             if (target === -1) {
+                showToast('图片已变化，替换未保存', 'error');
+                input.value = '';
+                return;
+            }
+            const current = window._songEditImages[versionName][target];
+            const originalEmpty = original === null || original === undefined;
+            if (originalEmpty ? (current !== null && current !== undefined) : current !== original) {
                 showToast('图片已变化，替换未保存', 'error');
                 input.value = '';
                 return;
@@ -1810,7 +1840,9 @@ function renderVersionImageGrid(versionName) {
             `);
             $('modalCancel').onclick = hideModal;
             $('modalConfirm').onclick = () => {
+                const tokens = ensureImageTokens(versionName);
                 window._songEditImages[versionName].splice(idx, 1);
+                if (tokens) tokens.splice(idx, 1);
                 renderVersionImageGrid(versionName);
                 hideModal();
                 showToast('图片已删除', 'success');

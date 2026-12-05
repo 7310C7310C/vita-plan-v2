@@ -749,6 +749,81 @@ def main() -> int:
               f"the cropped B must occupy A's old slot: {race}")
         check(race["second"] == [1200, 1600], f"C must stay untouched: {race}")
 
+        # --- 12. Replace a not-yet-loaded slot while deleting another ------
+        page.reload(wait_until="load")
+        page.wait_for_function("() => typeof renderVersionImageGrid === 'function'")
+        page.evaluate(
+            """async () => {
+                window.updateAddVersionButton = () => {};
+                const make = (color) => {
+                    const c = document.createElement('canvas');
+                    c.width = 1200; c.height = 1600;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = color; ctx.fillRect(0, 0, 1200, 1600);
+                    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+                };
+                const A = make('#d00'), C = make('#00d');
+                window.__A = A; window.__C = C;
+                window._songEditImages = {'原谱': [A, null, C]};
+                window._songEditVersions = ['原谱'];
+                const orig = imageProcessor.processFile.bind(imageProcessor);
+                imageProcessor.processFile = async (...args) => {
+                    await new Promise((r) => setTimeout(r, 1200));
+                    return orig(...args);
+                };
+                const grid = document.createElement('div');
+                grid.className = 'image-grid';
+                grid.dataset.version = '原谱';
+                grid.style.cssText = 'width:360px;position:fixed;top:50px;left:50px;z-index:1;';
+                document.body.appendChild(grid);
+                renderVersionImageGrid('原谱');
+
+                // prepare a full-width replacement image (no auto-crop prompt)
+                const rc = document.createElement('canvas');
+                rc.width = 1200; rc.height = 1600;
+                const rx = rc.getContext('2d');
+                rx.fillStyle = '#0a0'; rx.fillRect(0, 0, 1200, 1600);
+                const blob = await new Promise((r) => rc.toBlob(r, 'image/png'));
+                const file = new File([blob], 'replace.png', {type: 'image/png'});
+                const input = document.querySelectorAll('.slot-file-input')[1];
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+                input.dispatchEvent(new Event('change', {bubbles: true}));
+            }"""
+        )
+        # delete A while processFile is delayed
+        page.locator(".slot-delete-btn").nth(0).click()
+        page.wait_for_selector("#modalConfirm")
+        page.locator("#modalConfirm").click()
+        page.wait_for_function(
+            """() => {
+                const l = window._songEditImages['原谱'];
+                return !!(l && l.length === 2 && l[1] === window.__C
+                          && l[0] && l[0] !== window.__A);
+            }""",
+            timeout=15000,
+        )
+        replace_race = page.evaluate(
+            """async () => {
+                const l = window._songEditImages['原谱'];
+                const dims = async (b64) => {
+                    const im = new Image();
+                    im.src = 'data:image/jpeg;base64,' + b64;
+                    await im.decode();
+                    return [im.width, im.height];
+                };
+                return {n: l.length, first: await dims(l[0]), second: await dims(l[1]),
+                        cKept: l[1] === window.__C};
+            }"""
+        )
+        check(replace_race["n"] == 2 and replace_race["cKept"] is True,
+              f"replacing a blank slot must relocate after A deletion, not overwrite C: {replace_race}")
+        check(replace_race["first"] == [1200, 1600],
+              f"the replacement image should occupy the blank slot: {replace_race}")
+        check(replace_race["second"] == [1200, 1600],
+              f"C must stay untouched: {replace_race}")
+
         browser.close()
 
     if errors:
