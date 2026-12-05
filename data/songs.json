@@ -985,7 +985,7 @@
     }
   },
   "weeklySongs": {
-    "updateDate": "2026/11/29",
+    "updateDate": "2026/12/06",
     "songs": [
       {
         "category": "进堂咏",
@@ -1001,7 +1001,7 @@
       },
       {
         "category": "奉献咏",
-        "id": "006"
+        "id": "001"
       },
       {
         "category": "天主经",
@@ -1009,7 +1009,7 @@
       },
       {
         "category": "领主咏",
-        "id": "012"
+        "id": "017"
       },
       {
         "category": "礼成咏",
