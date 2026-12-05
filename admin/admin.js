@@ -1770,6 +1770,7 @@ function closeCropModal(result) {
     if (!state) return;
     cropModalState = null;
     state.cancelled = true;
+    try { if (state.cleanup) state.cleanup(); } catch (_) { /* ignore */ }
     try { if (state.destroy) state.destroy(); } catch (_) { /* ignore */ }
     const host = $('cropCropper');
     if (host) host.innerHTML = '';
@@ -1792,7 +1793,7 @@ function showCropModal(img, autoBounds) {
         info.textContent = '正在准备裁剪…';
         confirmBtn.disabled = true;
 
-        const state = { resolve, cancelled: false, destroy: null };
+        const state = { resolve, cancelled: false, destroy: null, cleanup: null };
         cropModalState = state;
 
         // 关闭类操作在初始化完成前也必须可用
@@ -1866,17 +1867,18 @@ function showCropModal(img, autoBounds) {
             const scale = ir.width / img.width;
             const imgX = ir.left - cr.left;
             const imgY = ir.top - cr.top;
-            const minKeep = Math.max(24, Math.round(ir.width * 0.05));
+            const minKeep = Math.max(72, Math.round(ir.width * 0.1));
 
             // 保留小数坐标，避免 A4 等非整数缩放比例下上下被取整裁掉
             selection.precise = true;
-            // 初始范围：左右按自动检测，上下整幅图
-            selection.$change(
-                imgX + autoBounds.left * scale,
-                imgY,
-                Math.max(minKeep, (autoBounds.right - autoBounds.left) * scale),
-                ir.height
-            );
+            // 初始范围：左右按自动检测，上下整幅图；限制在图片内且保留可操作的最小宽度
+            const autoWidth = (autoBounds.right - autoBounds.left) * scale;
+            const initialWidth = Math.min(ir.width, Math.max(Math.min(minKeep, ir.width), autoWidth));
+            let initialX = imgX + autoBounds.left * scale;
+            if (initialX + initialWidth > imgX + ir.width) {
+                initialX = Math.max(imgX, imgX + ir.width - initialWidth);
+            }
+            selection.$change(initialX, imgY, initialWidth, ir.height);
             await new Promise((r) => requestAnimationFrame(r));
             if (state.cancelled) return;
 
@@ -1889,12 +1891,61 @@ function showCropModal(img, autoBounds) {
                 info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
             }
             updateInfo();
-            selection.addEventListener('change', (e) => updateInfo(e.detail));
+
+            // 限制 selection 不超出图片：拖到尽头时停在图片边缘，
+            // 避免手柄继续外移、被容器裁掉看不见。
+            let clamping = false;
+            let activeAction = null;
+            selection.addEventListener('change', (e) => {
+                if (clamping) { updateInfo(e.detail); return; }
+                const d = e.detail;
+                const minX = imgX;
+                const maxRight = imgX + ir.width;
+                const currentLeft = selection.x;
+                const currentRight = selection.x + selection.width;
+                const leftMoved = Math.abs(d.x - currentLeft) > 0.01;
+                const rightMoved = Math.abs((d.x + d.width) - currentRight) > 0.01;
+                let x = d.x;
+                let width = d.width;
+
+                if (activeAction === 'w-resize') {
+                    // 拖左手柄：右边固定，不允许越过右边界/最小保留宽度
+                    x = Math.max(minX, Math.min(d.x, currentRight - minKeep));
+                    width = currentRight - x;
+                } else if (activeAction === 'e-resize') {
+                    // 拖右手柄：左边固定，不允许越过左边界/最小保留宽度
+                    x = currentLeft;
+                    width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + minKeep)) - x;
+                } else if (leftMoved && !rightMoved) {
+                    x = Math.max(minX, Math.min(d.x, currentRight - minKeep));
+                    width = currentRight - x;
+                } else if (rightMoved && !leftMoved) {
+                    x = currentLeft;
+                    width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + minKeep)) - x;
+                } else {
+                    // 兜底：整框限制在图片内
+                    x = Math.max(minX, Math.min(d.x, maxRight - minKeep));
+                    width = Math.max(minKeep, Math.min(d.width, maxRight - x));
+                }
+
+                const changed = Math.abs(x - d.x) > 0.01 || Math.abs(width - d.width) > 0.01;
+                const heightChanged = Math.abs(d.y - imgY) > 0.01 || Math.abs(d.height - ir.height) > 0.01;
+                if (changed || heightChanged) {
+                    e.preventDefault();
+                    clamping = true;
+                    selection.$change(x, imgY, width, ir.height);
+                    clamping = false;
+                    updateInfo({ x: selection.x, width: selection.width });
+                } else {
+                    updateInfo(d);
+                }
+            });
 
             // 手柄支持方向键微调（Shift 加速）
             selection.querySelectorAll('cropper-handle').forEach((handle) => {
                 if (!/resize$/.test(handle.action)) return;
                 handle.tabIndex = 0;
+                handle.addEventListener('pointerdown', () => { activeAction = handle.action; });
                 handle.addEventListener('keydown', (e) => {
                     const delta = e.shiftKey ? 10 : 2;
                     if (e.key === 'ArrowLeft') {
@@ -1906,6 +1957,13 @@ function showCropModal(img, autoBounds) {
                     }
                 });
             });
+            const clearActiveAction = () => { activeAction = null; };
+            window.addEventListener('pointerup', clearActiveAction, true);
+            window.addEventListener('pointercancel', clearActiveAction, true);
+            state.cleanup = () => {
+                window.removeEventListener('pointerup', clearActiveAction, true);
+                window.removeEventListener('pointercancel', clearActiveAction, true);
+            };
 
             confirmBtn.disabled = false;
             confirmBtn.onclick = () => {

@@ -743,9 +743,16 @@ input, select, textarea {
 .crop-canvas-wrapper cropper-selection {
     --theme-color: var(--success);
 }
-/* 只保留左右两个全高拖拽手柄；隐藏上下/角手柄（模板里也没有） */
-.crop-canvas-wrapper cropper-handle[action="e-resize"],
+/* 只保留左右两个全高拖拽手柄；把手柄整体放在 selection 内侧，
+   拖到图片边缘时白色滑块仍完整可见，不会被容器裁掉 */
+.crop-canvas-wrapper cropper-handle[action="e-resize"] {
+    right: 0 !important;
+    width: 36px !important;
+    background: transparent !important;
+    --theme-color: transparent;
+}
 .crop-canvas-wrapper cropper-handle[action="w-resize"] {
+    left: 0 !important;
     width: 36px !important;
     background: transparent !important;
     --theme-color: transparent;

@@ -234,6 +234,73 @@ def main() -> int:
               f"A4 last row must stay white: {a4['last']}")
         check(page.locator("#cropModal").is_hidden(), "A4 modal must close after apply")
 
+        # --- 4c. Drag handles to the image ends: stay inside/visible --------
+        open_crop_modal(page)
+        wrapper = page.locator("#cropCropper").bounding_box()
+        check(wrapper is not None, "cropper wrapper has no box")
+        if wrapper:
+            # left handle all the way left -> selection stops at image edge, grip visible
+            box = page.locator('#cropCropper cropper-handle[action="w-resize"]').bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(box["x"] - 500, box["y"] + box["height"] / 2, steps=10)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            edge1 = page.evaluate(
+                """() => {
+                    const s = document.querySelector('#cropCropper cropper-selection');
+                    const h = document.querySelector('#cropCropper cropper-handle[action="w-resize"] .crop-grip');
+                    return {x: s.x, right: s.x + s.width, grip: h.getBoundingClientRect().toJSON()};
+                }"""
+            )
+            check(abs(edge1["x"]) <= 1, f"left handle must stop at image edge: {edge1}")
+            check(edge1["grip"]["left"] >= wrapper["x"] - 1,
+                  f"left grip must stay visible at the edge: {edge1} wrapper={wrapper}")
+
+            # right handle all the way right -> full width, grip visible
+            box = page.locator('#cropCropper cropper-handle[action="e-resize"]').bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(box["x"] + box["width"] + 500, box["y"] + box["height"] / 2, steps=10)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            edge2 = page.evaluate(
+                """() => {
+                    const s = document.querySelector('#cropCropper cropper-selection');
+                    const h = document.querySelector('#cropCropper cropper-handle[action="e-resize"] .crop-grip');
+                    return {right: s.x + s.width, grip: h.getBoundingClientRect().toJSON()};
+                }"""
+            )
+            check(edge2["grip"]["right"] <= wrapper["x"] + wrapper["width"] + 1,
+                  f"right grip must stay visible at the edge: {edge2} wrapper={wrapper}")
+
+            # left handle all the way right -> min width, both grips visible/no overlap
+            box = page.locator('#cropCropper cropper-handle[action="w-resize"]').bounding_box()
+            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            page.mouse.down()
+            page.mouse.move(box["x"] + 600, box["y"] + box["height"] / 2, steps=10)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            narrow = page.evaluate(
+                """() => {
+                    const s = document.querySelector('#cropCropper cropper-selection');
+                    const g = Array.from(document.querySelectorAll('#cropCropper .crop-grip')).map((el) => el.getBoundingClientRect().toJSON());
+                    return {w: s.width, grips: g};
+                }"""
+            )
+            check(narrow["w"] >= 70, f"selection must keep a usable minimum width: {narrow}")
+            grips = sorted(narrow["grips"], key=lambda g: g["left"])
+            check(len(grips) == 2 and grips[0]["right"] <= grips[1]["left"] + 0.5,
+                  f"handles must not overlap at minimum width: {narrow}")
+            check(all(g["left"] >= wrapper["x"] - 1 and g["right"] <= wrapper["x"] + wrapper["width"] + 1
+                      for g in grips),
+                  f"both grips must remain visible at minimum width: {narrow} wrapper={wrapper}")
+
+        page.keyboard.press("Escape")
+        page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
+        edge_done = page.evaluate("async () => (await window.__cropPromise) === null")
+        check(edge_done is True, "edge-drag modal must resolve null on Esc")
+
         # --- 5. Esc / keep-original / close must resolve null --------------
         open_crop_modal(page)
         page.keyboard.press("Escape")
