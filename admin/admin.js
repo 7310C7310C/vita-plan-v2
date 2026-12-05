@@ -1704,7 +1704,7 @@ function renderVersionImageGrid(versionName) {
             <div class="slot-label">第${idx+1}页</div>
             <div class="slot-actions">
                 <button class="slot-crop-btn" data-idx="${idx}" title="重新裁剪这张图片">裁剪</button>
-                <span style="position:relative;flex:1;">
+                <span style="position:relative;">
                     <button class="slot-replace-btn" style="width:100%;">替换</button>
                     <input type="file" accept="image/*" class="slot-file-input" data-idx="${idx}" style="position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0;">
                 </span>

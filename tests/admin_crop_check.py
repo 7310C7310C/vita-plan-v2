@@ -617,6 +617,21 @@ def main() -> int:
         check(page.locator(".slot-crop-btn").count() == 1, "image slot must offer a crop button")
         check("重新裁剪" in (page.locator(".slot-crop-btn").get_attribute("title") or ""),
               "crop button needs a clear title")
+        align = page.evaluate(
+            """() => {
+                const items = Array.from(document.querySelectorAll('.slot-actions > *'))
+                    .map((el) => el.getBoundingClientRect().toJSON());
+                return items;
+            }"""
+        )
+        check(len(align) == 3, f"slot actions should have three items: {align}")
+        if len(align) == 3:
+            check(max(x["top"] for x in align) - min(x["top"] for x in align) <= 1,
+                  f"slot action items must share the same top: {align}")
+            check(max(x["height"] for x in align) - min(x["height"] for x in align) <= 1,
+                  f"slot action items must share the same height: {align}")
+            check(max(x["width"] for x in align) - min(x["width"] for x in align) <= 1,
+                  f"slot action items must have equal widths: {align}")
 
         # open, then close accidentally -> image unchanged
         page.locator(".slot-crop-btn").click()
