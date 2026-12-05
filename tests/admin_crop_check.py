@@ -385,6 +385,80 @@ def main() -> int:
         check(hi["cropW"] == 1810 and hi["cropH"] == 2000,
               f"hi-res crop rect should be 2405-595 x 2000: {hi}")
 
+        # --- 8. Short viewports: image + controls must fit inside -----------
+        def fit_probe(page):
+            return page.evaluate(
+                """() => {
+                    const c = document.querySelector('.crop-modal-content').getBoundingClientRect();
+                    const a = document.querySelector('.crop-actions').getBoundingClientRect();
+                    const b = document.getElementById('cropConfirmBtn').getBoundingClientRect();
+                    const h = document.getElementById('cropCropper').getBoundingClientRect();
+                    return {vw: innerWidth, vh: innerHeight,
+                            contentTop: c.top, contentBottom: c.bottom,
+                            actionsTop: a.top, actionsBottom: a.bottom,
+                            buttonTop: b.top, buttonBottom: b.bottom,
+                            hostW: h.width, hostH: h.height};
+                }"""
+            )
+
+        for w, h in [(844, 390), (844, 300), (390, 300), (320, 240)]:
+            page.set_viewport_size({"width": w, "height": h})
+            page.reload(wait_until="load")
+            open_crop_modal(page)
+            fit = fit_probe(page)
+            tag = f"{w}x{h}"
+            check(fit["contentTop"] >= -0.5 and fit["contentBottom"] <= fit["vh"] + 0.5,
+                  f"short viewport {tag}: modal content must fit: {fit}")
+            check(fit["actionsTop"] >= -0.5 and fit["actionsBottom"] <= fit["vh"] + 0.5,
+                  f"short viewport {tag}: actions must be visible: {fit}")
+            check(fit["buttonTop"] >= -0.5 and fit["buttonBottom"] <= fit["vh"] + 0.5,
+                  f"short viewport {tag}: confirm button must be visible: {fit}")
+            check(fit["hostW"] >= 40 and fit["hostH"] >= 40,
+                  f"short viewport {tag}: image preview must remain usable: {fit}")
+            page.keyboard.press("Escape")
+
+        # --- 9. Resize / orientation: relayout, keep selection inside ------
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.reload(wait_until="load")
+        open_crop_modal(page)
+        start_fit = fit_probe(page)
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.wait_for_function(
+            "() => document.getElementById('cropCropper').offsetHeight < 300", timeout=5000
+        )
+        page.wait_for_timeout(150)
+        landscape = page.evaluate(
+            """() => {
+                const s = document.querySelector('#cropCropper cropper-selection');
+                const i = document.querySelector('#cropCropper cropper-image').getBoundingClientRect();
+                const c = document.querySelector('#cropCropper cropper-canvas').getBoundingClientRect();
+                const a = document.querySelector('.crop-actions').getBoundingClientRect();
+                return {vw: innerWidth, vh: innerHeight,
+                        actionsBottom: a.bottom,
+                        sel: {x: s.x, w: s.width, h: s.height},
+                        img: {x: i.left - c.left, w: i.width, h: i.height}};
+            }"""
+        )
+        check(landscape["actionsBottom"] <= landscape["vh"] + 0.5,
+              f"resize to landscape: actions must stay visible: {landscape}")
+        check(landscape["sel"]["x"] >= landscape["img"]["x"] - 1
+              and landscape["sel"]["x"] + landscape["sel"]["w"] <= landscape["img"]["x"] + landscape["img"]["w"] + 1,
+              f"resize: selection must stay inside the image: {landscape}")
+        check(abs(landscape["sel"]["h"] - landscape["img"]["h"]) <= 1,
+              f"resize: selection must still cover full height: {landscape}")
+
+        page.set_viewport_size({"width": 1400, "height": 1000})
+        page.wait_for_function(
+            "() => document.getElementById('cropCropper').offsetHeight > 700", timeout=5000
+        )
+        page.wait_for_timeout(150)
+        big = fit_probe(page)
+        check(big["hostH"] > start_fit["hostH"],
+              f"resize larger: preview should grow back: start={start_fit} now={big}")
+        check(big["actionsBottom"] <= big["vh"] + 0.5,
+              f"resize larger: actions must stay visible: {big}")
+        page.keyboard.press("Escape")
+
         browser.close()
 
     if errors:

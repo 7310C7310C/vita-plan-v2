@@ -714,11 +714,21 @@ input, select, textarea {
     border-radius: var(--radius);
     padding: 12px;
     max-width: 98vw;
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
     max-height: calc(100vh - 16px);
     max-height: calc(100dvh - 16px);
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+.crop-canvas-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 .crop-modal-header { display: flex; justify-content: space-between; align-items: center; }
 .crop-modal-header h3 { color: #fff; font-size: 1rem; margin: 0; }
@@ -800,6 +810,14 @@ input, select, textarea {
     .crop-info { flex: 1 0 100%; }
     .crop-btn { flex: 1; }
 }
+
+/* 短视口（手机横屏/小窗）：隐藏提示、收紧间距，保证按钮始终在视口内 */
+.crop-modal.crop-compact .crop-hint { display: none; }
+.crop-modal.crop-compact .crop-modal-content { padding: 8px; gap: 6px; }
+.crop-modal.crop-compact .crop-modal-header h3 { font-size: 0.92rem; }
+.crop-modal.crop-compact .crop-close { font-size: 1.3rem; }
+.crop-modal.crop-compact .crop-info { font-size: 0.72rem; }
+.crop-modal.crop-compact .crop-btn { padding: 8px 12px; font-size: 0.8rem; }
 
 /* ==================== 乐谱预览弹窗 ==================== */
 .preview-modal {

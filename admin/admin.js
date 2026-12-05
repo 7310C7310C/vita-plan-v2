@@ -1784,6 +1784,8 @@ function showCropModal(img, autoBounds) {
     return new Promise((resolve) => {
         const modal = $('cropModal');
         const host = $('cropCropper');
+        const content = modal.querySelector('.crop-modal-content');
+        const area = modal.querySelector('.crop-canvas-area');
         const info = $('cropInfo');
         const confirmBtn = $('cropConfirmBtn');
         const skipBtn = $('cropSkipBtn');
@@ -1800,6 +1802,157 @@ function showCropModal(img, autoBounds) {
         skipBtn.onclick = () => closeCropModal(null);
         closeBtn.onclick = () => closeCropModal(null);
 
+        const aspect = img.width / img.height;
+        let cropper = null;
+        let image = null;
+        let selection = null;
+        let canvas = null;
+        let geom = null;
+        let ready = false;
+        let clamping = false;
+        let activeAction = null;
+        let resizeFrame = 0;
+
+        // 按视口分配：header/hint/actions 之外的高度全给图片，宽度按图片比例
+        function applyLayout() {
+            const vpW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+            const vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+            modal.classList.toggle('crop-compact', vpH < 560);
+            const cs = getComputedStyle(content);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const maxContentW = vpW * 0.98;
+            const maxContentH = vpH * 0.96;
+            const tentativeW = Math.min(maxContentW, Math.max(260, maxContentH * aspect + padX));
+            content.style.width = Math.round(tentativeW) + 'px';
+
+            // area 是 flex:1；先定宽度，再量它实际剩下的高宽
+            const availW = Math.max(1, area.clientWidth);
+            const availH = Math.max(1, area.clientHeight);
+            const dispW = Math.max(1, Math.min(availW, availH * aspect));
+            const dispH = Math.max(1, dispW / aspect);
+            host.style.width = Math.round(dispW) + 'px';
+            host.style.height = Math.round(dispH) + 'px';
+        }
+
+        // 重新把图片 contain 到当前画布；$center 需要临时的 scalable/translatable
+        function refitImage() {
+            if (!image) return;
+            const scalable = image.scalable;
+            const translatable = image.translatable;
+            image.scalable = true;
+            image.translatable = true;
+            image.$center('contain');
+            image.scalable = scalable;
+            image.translatable = translatable;
+        }
+
+        function measureGeom() {
+            if (!canvas || !image) return null;
+            const cr = canvas.getBoundingClientRect();
+            const ir = image.getBoundingClientRect();
+            if (!ir.width || !ir.height) return null;
+            return {
+                scale: ir.width / img.width,
+                imgX: ir.left - cr.left,
+                imgY: ir.top - cr.top,
+                imgW: ir.width,
+                imgH: ir.height,
+                minKeep: Math.max(72, Math.round(ir.width * 0.1))
+            };
+        }
+
+        function updateInfo(data) {
+            if (!geom) return;
+            const x = data ? data.x : selection.x;
+            const width = data ? data.width : selection.width;
+            const leftTrim = Math.max(0, Math.round((x - geom.imgX) / geom.scale));
+            const rightTrim = Math.max(0, Math.round((geom.imgX + geom.imgW - x - width) / geom.scale));
+            const keepPct = Math.max(1, Math.round(width / geom.imgW * 100));
+            info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
+        }
+
+        // 按原图左右坐标设置 selection；上下永远整幅图
+        function setSelectionNatural(leftNat, rightNat) {
+            if (!geom) return;
+            const g = geom;
+            const keepMin = Math.min(g.minKeep, g.imgW);
+            let width = Math.min(g.imgW, Math.max(keepMin, (rightNat - leftNat) * g.scale));
+            let x = g.imgX + leftNat * g.scale;
+            if (x < g.imgX) {
+                width -= (g.imgX - x);
+                x = g.imgX;
+            }
+            if (x + width > g.imgX + g.imgW) {
+                width = Math.max(keepMin, g.imgX + g.imgW - x);
+                if (x + width > g.imgX + g.imgW) {
+                    x = Math.max(g.imgX, g.imgX + g.imgW - width);
+                }
+            }
+            selection.$change(x, g.imgY, width, g.imgH, NaN, true);
+        }
+
+        // 限制 selection 不超出图片：拖到尽头时停在图片边缘
+        function clampChange(d) {
+            const g = geom;
+            const minX = g.imgX;
+            const maxRight = g.imgX + g.imgW;
+            const keepMin = Math.min(g.minKeep, g.imgW);
+            const currentLeft = selection.x;
+            const currentRight = selection.x + selection.width;
+            const leftMoved = Math.abs(d.x - currentLeft) > 0.01;
+            const rightMoved = Math.abs((d.x + d.width) - currentRight) > 0.01;
+            let x = d.x;
+            let width = d.width;
+
+            if (activeAction === 'w-resize') {
+                // 拖左手柄：右边固定，不允许越过右边界/最小保留宽度
+                x = Math.max(minX, Math.min(d.x, currentRight - keepMin));
+                width = currentRight - x;
+            } else if (activeAction === 'e-resize') {
+                // 拖右手柄：左边固定，不允许越过左边界/最小保留宽度
+                x = currentLeft;
+                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMin)) - x;
+            } else if (leftMoved && !rightMoved) {
+                x = Math.max(minX, Math.min(d.x, currentRight - keepMin));
+                width = currentRight - x;
+            } else if (rightMoved && !leftMoved) {
+                x = currentLeft;
+                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMin)) - x;
+            } else {
+                x = Math.max(minX, Math.min(d.x, maxRight - keepMin));
+                width = Math.max(keepMin, Math.min(d.width, maxRight - x));
+            }
+            return { x, width };
+        }
+
+        // resize / 旋转后重新分配画布，并保持原来的左右裁剪比例
+        function relayout() {
+            resizeFrame = 0;
+            if (state.cancelled || !ready || !geom) return;
+            const old = geom;
+            const leftNat = Math.max(0, (selection.x - old.imgX) / old.scale);
+            const rightNat = Math.min(img.width, (selection.x + selection.width - old.imgX) / old.scale);
+            applyLayout();
+            requestAnimationFrame(() => {
+                if (state.cancelled || !ready) return;
+                refitImage();
+                requestAnimationFrame(() => requestAnimationFrame(() => {
+                    if (state.cancelled || !ready) return;
+                    const next = measureGeom();
+                    if (!next) return;
+                    geom = next;
+                    setSelectionNatural(leftNat, rightNat);
+                    updateInfo();
+                }));
+            });
+        }
+
+        function scheduleRelayout() {
+            if (!ready) return;
+            if (resizeFrame) cancelAnimationFrame(resizeFrame);
+            resizeFrame = requestAnimationFrame(relayout);
+        }
+
         (async () => {
             if (!window.Cropper || typeof window.Cropper.createCropper !== 'function') {
                 showToast('裁剪组件加载失败，已保留原图', 'error');
@@ -1810,32 +1963,13 @@ function showCropModal(img, autoBounds) {
             host.innerHTML = '';
             host.style.width = '0px';
             host.style.height = '0px';
-
-            // 尽量把视口留给图片：header/hint/actions 之外的高度全部给裁剪画布
-            const content = modal.querySelector('.crop-modal-content');
-            const aspect = img.width / img.height;
-            const maxContentW = Math.min(window.innerWidth * 0.98, 2200);
-            const maxContentH = window.innerHeight * 0.96;
-            const contentStyle = getComputedStyle(content);
-            const padX = (parseFloat(contentStyle.paddingLeft) || 0)
-                + (parseFloat(contentStyle.paddingRight) || 0);
-            const tentativeW = Math.min(maxContentW, Math.max(260, maxContentH * aspect + padX));
-            content.style.width = Math.round(tentativeW) + 'px';
-
-            // 先按固定宽度算好头部/提示/按钮占用的高度，剩余高度全部给图片
-            const availH = Math.max(120, maxContentH - content.clientHeight);
-            const availW = Math.max(120, content.clientWidth - padX);
-            const dispW = Math.max(1, Math.min(availW, availH * aspect));
-            const dispH = Math.max(1, dispW / aspect);
-            host.style.width = Math.round(dispW) + 'px';
-            host.style.height = Math.round(dispH) + 'px';
+            applyLayout();
 
             const imgEl = await imageProcessor.loadImage(img.src);
             if (state.cancelled) return;
             imgEl.alt = '待裁剪谱图';
             host.appendChild(imgEl);
 
-            let cropper;
             try {
                 cropper = window.Cropper.createCropper(imgEl, {
                     container: host,
@@ -1850,9 +1984,9 @@ function showCropModal(img, autoBounds) {
             state.destroy = () => { try { cropper.destroy(); } catch (_) { /* ignore */ } };
             if (state.cancelled) { state.destroy(); return; }
 
-            const image = cropper.getCropperImage();
-            const selection = cropper.getCropperSelection();
-            const canvas = cropper.getCropperCanvas();
+            image = cropper.getCropperImage();
+            selection = cropper.getCropperSelection();
+            canvas = cropper.getCropperCanvas();
             if (!image || !selection || !canvas) {
                 showToast('裁剪组件初始化失败，已保留原图', 'error');
                 closeCropModal(null);
@@ -1870,83 +2004,43 @@ function showCropModal(img, autoBounds) {
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
             if (state.cancelled) return;
 
-            const cr = canvas.getBoundingClientRect();
-            const ir = image.getBoundingClientRect();
-            if (!ir.width || !ir.height) {
+            // 初始化期间视口可能变化，按当前视口再布局一次
+            applyLayout();
+            await new Promise((r) => requestAnimationFrame(r));
+            if (state.cancelled) return;
+            refitImage();
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (state.cancelled) return;
+
+            geom = measureGeom();
+            if (!geom) {
                 showToast('裁剪组件初始化失败，已保留原图', 'error');
                 closeCropModal(null);
                 return;
             }
-            const scale = ir.width / img.width;
-            const imgX = ir.left - cr.left;
-            const imgY = ir.top - cr.top;
-            const minKeep = Math.max(72, Math.round(ir.width * 0.1));
-
-            // 保留小数坐标，避免 A4 等非整数缩放比例下上下被取整裁掉
             selection.precise = true;
-            // 初始范围：左右按自动检测，上下整幅图；限制在图片内且保留可操作的最小宽度
-            const autoWidth = (autoBounds.right - autoBounds.left) * scale;
-            const initialWidth = Math.min(ir.width, Math.max(Math.min(minKeep, ir.width), autoWidth));
-            let initialX = imgX + autoBounds.left * scale;
-            if (initialX + initialWidth > imgX + ir.width) {
-                initialX = Math.max(imgX, imgX + ir.width - initialWidth);
-            }
-            selection.$change(initialX, imgY, initialWidth, ir.height);
+
+            const autoLeft = Math.max(0, autoBounds.left);
+            const autoRight = Math.min(img.width, autoBounds.right);
+            setSelectionNatural(autoLeft, autoRight);
             await new Promise((r) => requestAnimationFrame(r));
             if (state.cancelled) return;
 
-            function updateInfo(data) {
-                const x = data ? data.x : selection.x;
-                const width = data ? data.width : selection.width;
-                const leftTrim = Math.max(0, Math.round((x - imgX) / scale));
-                const rightTrim = Math.max(0, Math.round((imgX + ir.width - x - width) / scale));
-                const keepPct = Math.max(1, Math.round(width / ir.width * 100));
-                info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
-            }
             updateInfo();
 
-            // 限制 selection 不超出图片：拖到尽头时停在图片边缘，
-            // 避免手柄继续外移、被容器裁掉看不见。
-            let clamping = false;
-            let activeAction = null;
             selection.addEventListener('change', (e) => {
                 if (clamping) { updateInfo(e.detail); return; }
+                if (!geom) return;
                 const d = e.detail;
-                const minX = imgX;
-                const maxRight = imgX + ir.width;
-                const currentLeft = selection.x;
-                const currentRight = selection.x + selection.width;
-                const leftMoved = Math.abs(d.x - currentLeft) > 0.01;
-                const rightMoved = Math.abs((d.x + d.width) - currentRight) > 0.01;
-                let x = d.x;
-                let width = d.width;
-
-                if (activeAction === 'w-resize') {
-                    // 拖左手柄：右边固定，不允许越过右边界/最小保留宽度
-                    x = Math.max(minX, Math.min(d.x, currentRight - minKeep));
-                    width = currentRight - x;
-                } else if (activeAction === 'e-resize') {
-                    // 拖右手柄：左边固定，不允许越过左边界/最小保留宽度
-                    x = currentLeft;
-                    width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + minKeep)) - x;
-                } else if (leftMoved && !rightMoved) {
-                    x = Math.max(minX, Math.min(d.x, currentRight - minKeep));
-                    width = currentRight - x;
-                } else if (rightMoved && !leftMoved) {
-                    x = currentLeft;
-                    width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + minKeep)) - x;
-                } else {
-                    // 兜底：整框限制在图片内
-                    x = Math.max(minX, Math.min(d.x, maxRight - minKeep));
-                    width = Math.max(minKeep, Math.min(d.width, maxRight - x));
-                }
-
-                const changed = Math.abs(x - d.x) > 0.01 || Math.abs(width - d.width) > 0.01;
-                const heightChanged = Math.abs(d.y - imgY) > 0.01 || Math.abs(d.height - ir.height) > 0.01;
+                const clamped = clampChange(d);
+                const changed = Math.abs(clamped.x - d.x) > 0.01
+                    || Math.abs(clamped.width - d.width) > 0.01;
+                const heightChanged = Math.abs(d.y - geom.imgY) > 0.01
+                    || Math.abs(d.height - geom.imgH) > 0.01;
                 if (changed || heightChanged) {
                     e.preventDefault();
                     clamping = true;
-                    selection.$change(x, imgY, width, ir.height);
+                    selection.$change(clamped.x, geom.imgY, clamped.width, geom.imgH);
                     clamping = false;
                     updateInfo({ x: selection.x, width: selection.width });
                 } else {
@@ -1973,23 +2067,32 @@ function showCropModal(img, autoBounds) {
             const clearActiveAction = () => { activeAction = null; };
             window.addEventListener('pointerup', clearActiveAction, true);
             window.addEventListener('pointercancel', clearActiveAction, true);
+            window.addEventListener('resize', scheduleRelayout);
+            if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleRelayout);
+            window.addEventListener('orientationchange', scheduleRelayout);
             state.cleanup = () => {
                 window.removeEventListener('pointerup', clearActiveAction, true);
                 window.removeEventListener('pointercancel', clearActiveAction, true);
+                window.removeEventListener('resize', scheduleRelayout);
+                if (window.visualViewport) window.visualViewport.removeEventListener('resize', scheduleRelayout);
+                window.removeEventListener('orientationchange', scheduleRelayout);
+                if (resizeFrame) cancelAnimationFrame(resizeFrame);
             };
+            ready = true;
 
             confirmBtn.disabled = false;
             confirmBtn.onclick = () => {
-                if (cropModalState !== state) return;
-                if (selection.width < minKeep) {
+                if (cropModalState !== state || !geom) return;
+                const keepMin = Math.min(geom.minKeep, geom.imgW);
+                if (selection.width < keepMin) {
                     showToast('保留范围太小，请调整左右边界', 'error');
                     return;
                 }
 
                 // 只用 Cropper 的 selection 决定左右；上下固定从原图 0 到 img.height，
                 // 绕开 $toCanvas 的取整/留白问题，保证上下像素完整。
-                const left = Math.max(0, Math.min(img.width - 1, Math.round((selection.x - imgX) / scale)));
-                const right = Math.max(left + 1, Math.min(img.width, Math.round((selection.x + selection.width - imgX) / scale)));
+                const left = Math.max(0, Math.min(img.width - 1, Math.round((selection.x - geom.imgX) / geom.scale)));
+                const right = Math.max(left + 1, Math.min(img.width, Math.round((selection.x + selection.width - geom.imgX) / geom.scale)));
                 if (left === 0 && right >= img.width) { closeCropModal(null); return; }
 
                 const out = imageProcessor.cropImage(img, {
