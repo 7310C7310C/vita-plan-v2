@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Admin image-crop invariants.
 
-- Auto-detection only considers left/right white margins; top/bottom stay intact.
-- The modal uses open-source Cropper.js v2 with only two full-height side handles.
-- Applying the crop keeps the full image height and trims the sides.
+- Auto-detection still offers crop only for left/right white margins.
+- The modal uses open-source Cropper.js v2 with four edge handles; top/bottom
+  handles default to the image edges so vertical cropping is opt-in.
+- Applying the crop trims the selected sides and keeps unselected sides intact.
 - Esc / keep-original / close resolve the crop promise with null (no hanging).
 
 Usage: python3 tests/admin_crop_check.py http://127.0.0.1:8080/
@@ -97,20 +98,37 @@ def main() -> int:
         check(page.evaluate("() => imageProcessor.shouldOfferCrop(window.__cropAuto)") is True,
               "side margins should offer crop")
 
-        # --- 2. Modal: only two side handles from Cropper.js ----------------
-        check(page.locator("#cropTopHandle").count() == 0, "top crop handle must be absent")
-        check(page.locator("#cropBottomHandle").count() == 0, "bottom crop handle must be absent")
+        # --- 2. Modal: four side handles, top/bottom default at edges --------
+        check(page.locator("#cropTopHandle").count() == 0, "legacy top crop handle must be absent")
+        check(page.locator("#cropBottomHandle").count() == 0, "legacy bottom crop handle must be absent")
         actions = page.evaluate(
             "() => Array.from(document.querySelectorAll('#cropCropper cropper-handle')).map(h => h.action)"
         )
-        check(actions == ["e-resize", "w-resize"], f"only e/w resize handles allowed: {actions}")
-        check(page.locator("#cropCropper .crop-grip").count() == 2, "both side handles need a visible grip")
+        check(actions == ["e-resize", "w-resize", "n-resize", "s-resize"],
+              f"four side resize handles required: {actions}")
+        check(page.locator("#cropCropper .crop-grip").count() == 4,
+              "all four handles need a visible grip")
+        check(page.locator("#cropCropper .crop-grip-h").count() == 2,
+              "top/bottom handles need horizontal grips")
         check(page.evaluate("() => !!document.querySelector('#cropCropper cropper-shade')"),
               "cropper shade must exist")
         hint = page.locator(".crop-hint").inner_text()
-        check("上下边缘保持不变" in hint, f"hint must say top/bottom stay intact: {hint!r}")
+        check("上下默认在图片边缘" in hint, f"hint must say top/bottom default at edges: {hint!r}")
         info = page.locator("#cropInfo").inner_text()
-        check("左侧裁去" in info and "右侧裁去" in info, f"crop info unclear: {info!r}")
+        check("左 " in info and "上 " in info and "下 " in info, f"crop info unclear: {info!r}")
+        default_geom = page.evaluate(
+            """() => {
+                const s = document.querySelector('#cropCropper cropper-selection');
+                const i = document.querySelector('#cropCropper cropper-image');
+                const c = document.querySelector('#cropCropper cropper-canvas');
+                const ir = i.getBoundingClientRect();
+                const cr = c.getBoundingClientRect();
+                return {selY: s.y, selH: s.height, imgY: ir.top - cr.top, imgH: ir.height};
+            }"""
+        )
+        check(abs(default_geom["selY"] - default_geom["imgY"]) < 1
+              and abs(default_geom["selH"] - default_geom["imgH"]) < 1,
+              f"top/bottom must default to the image edges: {default_geom}")
 
         # --- 3. Drag the full-height left handle (not just center) ----------
         sel_before = page.evaluate(
@@ -139,7 +157,7 @@ def main() -> int:
             check(abs(sel_after["y"] - sel_before["y"]) < 1,
                   f"side drag must not change y: before={sel_before} after={sel_after}")
             info = page.locator("#cropInfo").inner_text()
-            m = re.search(r"左侧裁去 (\d+)px", info)
+            m = re.search(r"左 (\d+)", info)
             scale = page.evaluate(
                 "() => document.querySelector('#cropCropper cropper-image').getBoundingClientRect().width / 600"
             )
@@ -300,14 +318,17 @@ def main() -> int:
             narrow = page.evaluate(
                 """() => {
                     const s = document.querySelector('#cropCropper cropper-selection');
-                    const g = Array.from(document.querySelectorAll('#cropCropper .crop-grip')).map((el) => el.getBoundingClientRect().toJSON());
+                    const g = ['e-resize', 'w-resize'].map((action) => {
+                        const el = document.querySelector(`#cropCropper cropper-handle[action="${action}"] .crop-grip`);
+                        return el.getBoundingClientRect().toJSON();
+                    });
                     return {w: s.width, grips: g};
                 }"""
             )
             check(narrow["w"] >= 70, f"selection must keep a usable minimum width: {narrow}")
             grips = sorted(narrow["grips"], key=lambda g: g["left"])
             check(len(grips) == 2 and grips[0]["right"] <= grips[1]["left"] + 0.5,
-                  f"handles must not overlap at minimum width: {narrow}")
+                  f"left/right handles must not overlap at minimum width: {narrow}")
             check(all(g["left"] >= wrapper["x"] - 1 and g["right"] <= wrapper["x"] + wrapper["width"] + 1
                       for g in grips),
                   f"both grips must remain visible at minimum width: {narrow} wrapper={wrapper}")
@@ -316,6 +337,78 @@ def main() -> int:
         page.wait_for_function("() => document.getElementById('cropModal').style.display === 'none'")
         edge_done = page.evaluate("async () => (await window.__cropPromise) === null")
         check(edge_done is True, "edge-drag modal must resolve null on Esc")
+
+        # --- 4d. Vertical handles: default at edges, can crop top/bottom ----
+        open_crop_modal(page)
+        default_v = page.evaluate(
+            """() => {
+                const s = document.querySelector('#cropCropper cropper-selection');
+                const i = document.querySelector('#cropCropper cropper-image');
+                const c = document.querySelector('#cropCropper cropper-canvas');
+                const ir = i.getBoundingClientRect();
+                const cr = c.getBoundingClientRect();
+                return {selY: s.y, selH: s.height, imgY: ir.top - cr.top, imgH: ir.height};
+            }"""
+        )
+        check(abs(default_v["selY"] - default_v["imgY"]) < 1
+              and abs(default_v["selH"] - default_v["imgH"]) < 1,
+              f"vertical handles must default to the image edges: {default_v}")
+
+        # drag n down 50px at 30% width (horizontal full-width handle)
+        box = page.locator('#cropCropper cropper-handle[action="n-resize"]').bounding_box()
+        check(box is not None and box["width"] > 300 and box["height"] >= 30,
+              f"top handle needs a large horizontal hit area: {box}")
+        if box:
+            x = box["x"] + box["width"] * 0.3
+            y = box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x, y + 50, steps=8)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            top_crop = page.evaluate(
+                """() => { const s=document.querySelector('#cropCropper cropper-selection');
+                    return {y:s.y, h:s.height}; }"""
+            )
+            check(40 <= top_crop["y"] - default_v["selY"] <= 60,
+                  f"top handle should move ~50px: before={default_v} after={top_crop}")
+            check(40 <= default_v["selH"] - top_crop["h"] <= 60,
+                  f"top drag should shrink height ~50px: before={default_v} after={top_crop}")
+            info = page.locator("#cropInfo").inner_text()
+            check("上 0" not in info, f"top trim should be shown after drag: {info!r}")
+
+            # drag s up 50px
+            box = page.locator('#cropCropper cropper-handle[action="s-resize"]').bounding_box()
+            x = box["x"] + box["width"] * 0.7
+            y = box["y"] + box["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x, y - 50, steps=8)
+            page.mouse.up()
+            page.wait_for_timeout(150)
+            both_crop = page.evaluate(
+                """() => { const s=document.querySelector('#cropCropper cropper-selection');
+                    return {y:s.y, h:s.height}; }"""
+            )
+            check(35 <= top_crop["h"] - both_crop["h"] <= 60,
+                  f"bottom drag should shrink height ~50px: before={top_crop} after={both_crop}")
+
+        page.locator("#cropConfirmBtn").click()
+        vres = page.evaluate(
+            """async () => {
+                const url = await window.__cropPromise;
+                if (!url) return null;
+                const img = new Image();
+                img.src = url;
+                await img.decode();
+                return {width: img.width, height: img.height};
+            }"""
+        )
+        check(vres is not None, "vertical crop must resolve with an image")
+        if vres:
+            check(650 <= vres["height"] < 800,
+                  f"vertical crop height should be reduced: {vres}")
+            check(280 <= vres["width"] <= 380, f"vertical crop width should match horizontal selection: {vres}")
 
         # --- 5. Esc / keep-original / close must resolve null --------------
         open_crop_modal(page)
@@ -466,7 +559,7 @@ def main() -> int:
         for e in errors:
             print(" -", e)
         return 1
-    print("OK: admin crop checks (Cropper.js, left/right only, full-height handles, full image height)")
+    print("OK: admin crop checks (Cropper.js, four edge handles, default full height, A4 pixels)")
     return 0
 
 

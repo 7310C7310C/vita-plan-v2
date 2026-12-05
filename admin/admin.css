@@ -755,7 +755,7 @@ input, select, textarea {
 .crop-canvas-wrapper cropper-selection {
     --theme-color: var(--success);
 }
-/* 只保留左右两个全高拖拽手柄；把手柄整体放在 selection 内侧，
+/* 四边各一个拖拽手柄；手柄整体放在 selection 内侧，
    拖到图片边缘时白色滑块仍完整可见，不会被容器裁掉 */
 .crop-canvas-wrapper cropper-handle[action="e-resize"] {
     right: 0 !important;
@@ -769,8 +769,21 @@ input, select, textarea {
     background: transparent !important;
     --theme-color: transparent;
 }
-.crop-canvas-wrapper cropper-handle[action="e-resize"]:active .crop-grip,
-.crop-canvas-wrapper cropper-handle[action="w-resize"]:active .crop-grip {
+.crop-canvas-wrapper cropper-handle[action="n-resize"] {
+    top: 0 !important;
+    width: 100% !important;
+    height: 36px !important;
+    background: transparent !important;
+    --theme-color: transparent;
+}
+.crop-canvas-wrapper cropper-handle[action="s-resize"] {
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 36px !important;
+    background: transparent !important;
+    --theme-color: transparent;
+}
+.crop-canvas-wrapper cropper-handle[action$="-resize"]:active .crop-grip {
     background: #ffd166;
 }
 .crop-grip {
@@ -794,6 +807,14 @@ input, select, textarea {
     height: 22px;
     border-radius: 2px;
     background: #c2c2c2;
+}
+.crop-grip-h {
+    width: 52px;
+    height: 30px;
+}
+.crop-grip-h::before {
+    width: 22px;
+    height: 2px;
 }
 .crop-canvas-wrapper cropper-handle:focus-visible { outline: none; }
 .crop-canvas-wrapper cropper-handle:focus-visible .crop-grip {

@@ -1857,72 +1857,100 @@ function showCropModal(img, autoBounds) {
                 imgY: ir.top - cr.top,
                 imgW: ir.width,
                 imgH: ir.height,
-                minKeep: Math.max(72, Math.round(ir.width * 0.1))
+                minKeep: Math.max(72, Math.round(ir.width * 0.1)),
+                minKeepY: Math.max(72, Math.round(ir.height * 0.1))
             };
         }
 
         function updateInfo(data) {
             if (!geom) return;
             const x = data ? data.x : selection.x;
+            const y = data ? data.y : selection.y;
             const width = data ? data.width : selection.width;
+            const height = data ? data.height : selection.height;
             const leftTrim = Math.max(0, Math.round((x - geom.imgX) / geom.scale));
             const rightTrim = Math.max(0, Math.round((geom.imgX + geom.imgW - x - width) / geom.scale));
-            const keepPct = Math.max(1, Math.round(width / geom.imgW * 100));
-            info.textContent = `左侧裁去 ${leftTrim}px · 右侧裁去 ${rightTrim}px · 保留原宽 ${keepPct}%`;
+            const topTrim = Math.max(0, Math.round((y - geom.imgY) / geom.scale));
+            const bottomTrim = Math.max(0, Math.round((geom.imgY + geom.imgH - y - height) / geom.scale));
+            const keepW = Math.max(1, Math.round(width / geom.imgW * 100));
+            const keepH = Math.max(1, Math.round(height / geom.imgH * 100));
+            info.textContent = `左 ${leftTrim} · 右 ${rightTrim} · 上 ${topTrim} · 下 ${bottomTrim} px · 保留 ${keepW}%×${keepH}%`;
         }
 
-        // 按原图左右坐标设置 selection；上下永远整幅图
-        function setSelectionNatural(leftNat, rightNat) {
+        // 按原图 left/right/top/bottom 设置 selection
+        function setSelectionNatural(leftNat, rightNat, topNat, bottomNat) {
             if (!geom) return;
             const g = geom;
-            const keepMin = Math.min(g.minKeep, g.imgW);
-            let width = Math.min(g.imgW, Math.max(keepMin, (rightNat - leftNat) * g.scale));
+            const keepMinX = Math.min(g.minKeep, g.imgW);
+            const keepMinY = Math.min(g.minKeepY, g.imgH);
             let x = g.imgX + leftNat * g.scale;
-            if (x < g.imgX) {
-                width -= (g.imgX - x);
-                x = g.imgX;
-            }
-            if (x + width > g.imgX + g.imgW) {
-                width = Math.max(keepMin, g.imgX + g.imgW - x);
-                if (x + width > g.imgX + g.imgW) {
-                    x = Math.max(g.imgX, g.imgX + g.imgW - width);
-                }
-            }
-            selection.$change(x, g.imgY, width, g.imgH, NaN, true);
+            let right = g.imgX + rightNat * g.scale;
+            let y = g.imgY + topNat * g.scale;
+            let bottom = g.imgY + bottomNat * g.scale;
+
+            x = Math.max(g.imgX, Math.min(x, g.imgX + g.imgW - keepMinX));
+            right = Math.max(x + keepMinX, Math.min(right, g.imgX + g.imgW));
+            y = Math.max(g.imgY, Math.min(y, g.imgY + g.imgH - keepMinY));
+            bottom = Math.max(y + keepMinY, Math.min(bottom, g.imgY + g.imgH));
+            selection.$change(x, y, right - x, bottom - y, NaN, true);
         }
 
-        // 限制 selection 不超出图片：拖到尽头时停在图片边缘
+        // 限制 selection 不超出图片；四边都能拖，拖到图片边缘即停
         function clampChange(d) {
             const g = geom;
             const minX = g.imgX;
             const maxRight = g.imgX + g.imgW;
-            const keepMin = Math.min(g.minKeep, g.imgW);
+            const minY = g.imgY;
+            const maxBottom = g.imgY + g.imgH;
+            const keepMinX = Math.min(g.minKeep, g.imgW);
+            const keepMinY = Math.min(g.minKeepY, g.imgH);
             const currentLeft = selection.x;
             const currentRight = selection.x + selection.width;
+            const currentTop = selection.y;
+            const currentBottom = selection.y + selection.height;
             const leftMoved = Math.abs(d.x - currentLeft) > 0.01;
             const rightMoved = Math.abs((d.x + d.width) - currentRight) > 0.01;
+            const topMoved = Math.abs(d.y - currentTop) > 0.01;
+            const bottomMoved = Math.abs((d.y + d.height) - currentBottom) > 0.01;
             let x = d.x;
             let width = d.width;
+            let y = d.y;
+            let height = d.height;
 
             if (activeAction === 'w-resize') {
-                // 拖左手柄：右边固定，不允许越过右边界/最小保留宽度
-                x = Math.max(minX, Math.min(d.x, currentRight - keepMin));
+                x = Math.max(minX, Math.min(d.x, currentRight - keepMinX));
                 width = currentRight - x;
             } else if (activeAction === 'e-resize') {
-                // 拖右手柄：左边固定，不允许越过左边界/最小保留宽度
                 x = currentLeft;
-                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMin)) - x;
+                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMinX)) - x;
             } else if (leftMoved && !rightMoved) {
-                x = Math.max(minX, Math.min(d.x, currentRight - keepMin));
+                x = Math.max(minX, Math.min(d.x, currentRight - keepMinX));
                 width = currentRight - x;
             } else if (rightMoved && !leftMoved) {
                 x = currentLeft;
-                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMin)) - x;
+                width = Math.min(maxRight, Math.max(d.x + d.width, currentLeft + keepMinX)) - x;
             } else {
-                x = Math.max(minX, Math.min(d.x, maxRight - keepMin));
-                width = Math.max(keepMin, Math.min(d.width, maxRight - x));
+                x = Math.max(minX, Math.min(d.x, maxRight - keepMinX));
+                width = Math.max(keepMinX, Math.min(d.width, maxRight - x));
             }
-            return { x, width };
+
+            if (activeAction === 'n-resize') {
+                y = Math.max(minY, Math.min(d.y, currentBottom - keepMinY));
+                height = currentBottom - y;
+            } else if (activeAction === 's-resize') {
+                y = currentTop;
+                height = Math.min(maxBottom, Math.max(d.y + d.height, currentTop + keepMinY)) - y;
+            } else if (topMoved && !bottomMoved) {
+                y = Math.max(minY, Math.min(d.y, currentBottom - keepMinY));
+                height = currentBottom - y;
+            } else if (bottomMoved && !topMoved) {
+                y = currentTop;
+                height = Math.min(maxBottom, Math.max(d.y + d.height, currentTop + keepMinY)) - y;
+            } else {
+                y = Math.max(minY, Math.min(d.y, maxBottom - keepMinY));
+                height = Math.max(keepMinY, Math.min(d.height, maxBottom - y));
+            }
+            return { x, width, y, height };
         }
 
         // resize / 旋转后重新分配画布，并保持原来的左右裁剪比例
@@ -1932,6 +1960,8 @@ function showCropModal(img, autoBounds) {
             const old = geom;
             const leftNat = Math.max(0, (selection.x - old.imgX) / old.scale);
             const rightNat = Math.min(img.width, (selection.x + selection.width - old.imgX) / old.scale);
+            const topNat = Math.max(0, (selection.y - old.imgY) / old.scale);
+            const bottomNat = Math.min(img.height, (selection.y + selection.height - old.imgY) / old.scale);
             applyLayout();
             requestAnimationFrame(() => {
                 if (state.cancelled || !ready) return;
@@ -1941,7 +1971,7 @@ function showCropModal(img, autoBounds) {
                     const next = measureGeom();
                     if (!next) return;
                     geom = next;
-                    setSelectionNatural(leftNat, rightNat);
+                    setSelectionNatural(leftNat, rightNat, topNat, bottomNat);
                     updateInfo();
                 }));
             });
@@ -2022,7 +2052,7 @@ function showCropModal(img, autoBounds) {
 
             const autoLeft = Math.max(0, autoBounds.left);
             const autoRight = Math.min(img.width, autoBounds.right);
-            setSelectionNatural(autoLeft, autoRight);
+            setSelectionNatural(autoLeft, autoRight, 0, img.height);
             await new Promise((r) => requestAnimationFrame(r));
             if (state.cancelled) return;
 
@@ -2034,15 +2064,15 @@ function showCropModal(img, autoBounds) {
                 const d = e.detail;
                 const clamped = clampChange(d);
                 const changed = Math.abs(clamped.x - d.x) > 0.01
-                    || Math.abs(clamped.width - d.width) > 0.01;
-                const heightChanged = Math.abs(d.y - geom.imgY) > 0.01
-                    || Math.abs(d.height - geom.imgH) > 0.01;
-                if (changed || heightChanged) {
+                    || Math.abs(clamped.width - d.width) > 0.01
+                    || Math.abs(clamped.y - d.y) > 0.01
+                    || Math.abs(clamped.height - d.height) > 0.01;
+                if (changed) {
                     e.preventDefault();
                     clamping = true;
-                    selection.$change(clamped.x, geom.imgY, clamped.width, geom.imgH);
+                    selection.$change(clamped.x, clamped.y, clamped.width, clamped.height);
                     clamping = false;
-                    updateInfo({ x: selection.x, width: selection.width });
+                    updateInfo({ x: selection.x, y: selection.y, width: selection.width, height: selection.height });
                 } else {
                     updateInfo(d);
                 }
@@ -2055,10 +2085,17 @@ function showCropModal(img, autoBounds) {
                 handle.addEventListener('pointerdown', () => { activeAction = handle.action; });
                 handle.addEventListener('keydown', (e) => {
                     const delta = e.shiftKey ? 10 : 2;
-                    if (e.key === 'ArrowLeft') {
+                    const vertical = handle.action === 'n-resize' || handle.action === 's-resize';
+                    if (vertical && e.key === 'ArrowUp') {
+                        selection.$resize(handle.action, 0, -delta);
+                        e.preventDefault();
+                    } else if (vertical && e.key === 'ArrowDown') {
+                        selection.$resize(handle.action, 0, delta);
+                        e.preventDefault();
+                    } else if (!vertical && e.key === 'ArrowLeft') {
                         selection.$resize(handle.action, -delta);
                         e.preventDefault();
-                    } else if (e.key === 'ArrowRight') {
+                    } else if (!vertical && e.key === 'ArrowRight') {
                         selection.$resize(handle.action, delta);
                         e.preventDefault();
                     }
@@ -2083,24 +2120,24 @@ function showCropModal(img, autoBounds) {
             confirmBtn.disabled = false;
             confirmBtn.onclick = () => {
                 if (cropModalState !== state || !geom) return;
-                const keepMin = Math.min(geom.minKeep, geom.imgW);
-                if (selection.width < keepMin) {
-                    showToast('保留范围太小，请调整左右边界', 'error');
+                const keepMinX = Math.min(geom.minKeep, geom.imgW);
+                const keepMinY = Math.min(geom.minKeepY, geom.imgH);
+                if (selection.width < keepMinX || selection.height < keepMinY) {
+                    showToast('保留范围太小，请调整边界', 'error');
                     return;
                 }
 
-                // 只用 Cropper 的 selection 决定左右；上下固定从原图 0 到 img.height，
-                // 绕开 $toCanvas 的取整/留白问题，保证上下像素完整。
+                // 用 Cropper 的 selection 决定四边；cropImage 从原图裁，避免重编码误差
                 const left = Math.max(0, Math.min(img.width - 1, Math.round((selection.x - geom.imgX) / geom.scale)));
                 const right = Math.max(left + 1, Math.min(img.width, Math.round((selection.x + selection.width - geom.imgX) / geom.scale)));
-                if (left === 0 && right >= img.width) { closeCropModal(null); return; }
+                const top = Math.max(0, Math.min(img.height - 1, Math.round((selection.y - geom.imgY) / geom.scale)));
+                const bottom = Math.max(top + 1, Math.min(img.height, Math.round((selection.y + selection.height - geom.imgY) / geom.scale)));
+                if (left === 0 && right >= img.width && top === 0 && bottom >= img.height) {
+                    closeCropModal(null);
+                    return;
+                }
 
-                const out = imageProcessor.cropImage(img, {
-                    left,
-                    top: 0,
-                    right,
-                    bottom: img.height
-                });
+                const out = imageProcessor.cropImage(img, { left, top, right, bottom });
                 closeCropModal(out.toDataURL('image/jpeg', 0.92));
             };
         })().catch((e) => {
