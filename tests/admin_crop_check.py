@@ -74,6 +74,22 @@ def main() -> int:
 
         # --- 1. Auto-detect: left/right only -------------------------------
         open_crop_modal(page)
+        layout = page.evaluate(
+            """() => {
+                const h = document.getElementById('cropCropper').getBoundingClientRect();
+                const c = document.querySelector('.crop-modal-content').getBoundingClientRect();
+                return {vw: innerWidth, vh: innerHeight,
+                        host: {w: h.width, h: h.height, top: h.top, bottom: h.bottom},
+                        content: {top: c.top, bottom: c.bottom}};
+            }"""
+        )
+        check(layout["host"]["h"] >= layout["vh"] * 0.75,
+              f"crop preview should use most of the viewport height: {layout}")
+        check(layout["host"]["w"] >= layout["vw"] * 0.35,
+              f"crop preview should be large horizontally too: {layout}")
+        check(layout["content"]["top"] >= 0 and layout["content"]["bottom"] <= layout["vh"],
+              f"crop modal must fit inside the viewport: {layout}")
+
         auto = page.evaluate("() => window.__cropAuto")
         check("top" not in auto and "bottom" not in auto, f"auto bounds must not contain top/bottom: {auto}")
         check(100 <= auto.get("left", -1) <= 125, f"auto left unexpected: {auto}")

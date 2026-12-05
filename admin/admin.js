@@ -1808,11 +1808,24 @@ function showCropModal(img, autoBounds) {
             }
 
             host.innerHTML = '';
-            // 显示尺寸：与画布宽高比一致，避免图片留黑边
-            const maxW = Math.min(window.innerWidth * 0.9, 800);
-            const maxH = Math.min(window.innerHeight * 0.5, 500);
+            host.style.width = '0px';
+            host.style.height = '0px';
+
+            // 尽量把视口留给图片：header/hint/actions 之外的高度全部给裁剪画布
+            const content = modal.querySelector('.crop-modal-content');
             const aspect = img.width / img.height;
-            const dispW = Math.max(1, Math.min(maxW, maxH * aspect));
+            const maxContentW = Math.min(window.innerWidth * 0.98, 2200);
+            const maxContentH = window.innerHeight * 0.96;
+            const contentStyle = getComputedStyle(content);
+            const padX = (parseFloat(contentStyle.paddingLeft) || 0)
+                + (parseFloat(contentStyle.paddingRight) || 0);
+            const tentativeW = Math.min(maxContentW, Math.max(260, maxContentH * aspect + padX));
+            content.style.width = Math.round(tentativeW) + 'px';
+
+            // 先按固定宽度算好头部/提示/按钮占用的高度，剩余高度全部给图片
+            const availH = Math.max(120, maxContentH - content.clientHeight);
+            const availW = Math.max(120, content.clientWidth - padX);
+            const dispW = Math.max(1, Math.min(availW, availH * aspect));
             const dispH = Math.max(1, dispW / aspect);
             host.style.width = Math.round(dispW) + 'px';
             host.style.height = Math.round(dispH) + 'px';

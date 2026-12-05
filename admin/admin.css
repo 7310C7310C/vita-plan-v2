@@ -707,17 +707,18 @@ input, select, textarea {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 10px;
+    padding: 8px;
 }
 .crop-modal-content {
     background: #1a1a1a;
     border-radius: var(--radius);
-    padding: 16px;
-    max-width: 95vw;
-    max-height: 95vh;
+    padding: 12px;
+    max-width: 98vw;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
 }
 .crop-modal-header { display: flex; justify-content: space-between; align-items: center; }
 .crop-modal-header h3 { color: #fff; font-size: 1rem; margin: 0; }
@@ -726,6 +727,7 @@ input, select, textarea {
 .crop-canvas-wrapper {
     position: relative;
     align-self: center;
+    flex: 0 0 auto;
     overflow: hidden;
     border-radius: 4px;
     background: #111;
