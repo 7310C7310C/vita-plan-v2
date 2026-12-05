@@ -672,6 +672,83 @@ def main() -> int:
         check(recrop["w"] < 1200 and recrop["h"] == 1600,
               f"re-crop should trim sides and keep height: {recrop}")
 
+        # --- 11. Async crop race: deleting another image must not miswrite -
+        page.set_viewport_size({"width": 1400, "height": 1000})
+        page.reload(wait_until="load")
+        page.wait_for_function("() => typeof renderVersionImageGrid === 'function'")
+        page.evaluate(
+            """async () => {
+                window.updateAddVersionButton = () => {};
+                const make = (color) => {
+                    const c = document.createElement('canvas');
+                    c.width = 1200; c.height = 1600;
+                    const ctx = c.getContext('2d');
+                    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1200, 1600);
+                    ctx.fillStyle = '#000';
+                    for (let y = 160; y < 1520; y += 80) ctx.fillRect(240, y, 720, 4);
+                    ctx.fillStyle = color; ctx.fillRect(240, 40, 720, 60);
+                    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+                };
+                const A = make('#d00'), B = make('#0d0'), C = make('#00d');
+                window.__A = A; window.__B = B; window.__C = C;
+                window._songEditImages = {'原谱': [A, B, C]};
+                window._songEditVersions = ['原谱'];
+                const orig = imageProcessor.toJpegBlob.bind(imageProcessor);
+                imageProcessor.toJpegBlob = async (...args) => {
+                    await new Promise((r) => setTimeout(r, 1200));
+                    return orig(...args);
+                };
+                const grid = document.createElement('div');
+                grid.className = 'image-grid';
+                grid.dataset.version = '原谱';
+                grid.style.cssText = 'width:360px;position:fixed;top:50px;left:50px;z-index:1;';
+                document.body.appendChild(grid);
+                renderVersionImageGrid('原谱');
+            }"""
+        )
+        page.wait_for_selector(".slot-crop-btn")
+        # crop second image (B)
+        page.locator(".slot-crop-btn").nth(1).click()
+        page.wait_for_function(
+            """() => {
+                const sel = document.querySelector('#cropCropper cropper-selection');
+                const btn = document.getElementById('cropConfirmBtn');
+                return !!(sel && sel.width > 0 && btn && !btn.disabled);
+            }""",
+            timeout=15000,
+        )
+        page.locator("#cropConfirmBtn").click()
+        # immediately delete first image (A) while crop compression is delayed
+        page.locator(".slot-delete-btn").nth(0).click()
+        page.wait_for_selector("#modalConfirm")
+        page.locator("#modalConfirm").click()
+        page.wait_for_function(
+            """() => {
+                const l = window._songEditImages['原谱'];
+                return !!(l && l.length === 2 && l[1] === window.__C && l[0] !== window.__B);
+            }""",
+            timeout=15000,
+        )
+        race = page.evaluate(
+            """async () => {
+                const l = window._songEditImages['原谱'];
+                const dims = async (b64) => {
+                    const im = new Image();
+                    im.src = 'data:image/jpeg;base64,' + b64;
+                    await im.decode();
+                    return [im.width, im.height];
+                };
+                return {n: l.length, first: await dims(l[0]), second: await dims(l[1]),
+                        cKept: l[1] === window.__C, bChanged: l[0] !== window.__B};
+            }"""
+        )
+        check(race["n"] == 2 and race["cKept"] is True,
+              f"deleting A during crop must keep C, not duplicate B: {race}")
+        check(race["bChanged"] is True, f"crop of B must be written: {race}")
+        check(race["first"][0] < 1200 and race["first"][1] == 1600,
+              f"the cropped B must occupy A's old slot: {race}")
+        check(race["second"] == [1200, 1600], f"C must stay untouched: {race}")
+
         browser.close()
 
     if errors:

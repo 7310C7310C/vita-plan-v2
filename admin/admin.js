@@ -1667,6 +1667,13 @@ async function loadExistingImagesForEdit(catName, songId, song, versions, editSo
     if (typeof updateAddVersionButton === 'function') updateAddVersionButton();
 }
 
+// 异步压缩期间图片可能被删除/替换导致索引移动；按原 base64 重新定位
+function findImageIndex(versionName, originalBase64, fallbackIdx) {
+    const list = window._songEditImages[versionName] || [];
+    if (list[fallbackIdx] === originalBase64) return fallbackIdx;
+    return list.indexOf(originalBase64);
+}
+
 function renderVersionImageGrid(versionName) {
     const grid = document.querySelector(`.image-grid[data-version="${CSS.escape(versionName)}"]`);
     if (!grid) return;
@@ -1706,23 +1713,39 @@ function renderVersionImageGrid(versionName) {
             e.stopPropagation();
             const idx = parseInt(btn.dataset.idx, 10);
             const list = window._songEditImages[versionName] || [];
-            const base64 = list[idx];
-            if (!base64 || Number.isNaN(idx)) return;
+            const original = list[idx];
+            if (!original || Number.isNaN(idx)) return;
             let image;
             try {
-                image = await imageProcessor.loadImage('data:image/jpeg;base64,' + base64);
+                image = await imageProcessor.loadImage('data:image/jpeg;base64,' + original);
             } catch (_) {
                 showToast('图片加载失败', 'error');
                 return;
             }
+            if (findImageIndex(versionName, original, idx) === -1) return;
             const bounds = imageProcessor.detectCropBounds(image);
             const cropped = await showCropModal(image, bounds);
             if (cropped === null) return; // 关闭/保持原图，不改动
-            const cImg = await imageProcessor.loadImage(cropped);
-            const comp = await imageProcessor.toJpegBlob(cImg);
-            window._songEditImages[versionName][idx] = await imageProcessor.blobToBase64(comp.blob);
-            renderVersionImageGrid(versionName);
-            showToast('裁剪已更新', 'success');
+            if (findImageIndex(versionName, original, idx) === -1) {
+                showToast('图片已变化，裁剪未保存', 'error');
+                return;
+            }
+            try {
+                const cImg = await imageProcessor.loadImage(cropped);
+                const comp = await imageProcessor.toJpegBlob(cImg);
+                const newBase64 = await imageProcessor.blobToBase64(comp.blob);
+                // 压缩期间可能删除了其他图导致索引左移；按原图重新定位
+                const target = findImageIndex(versionName, original, idx);
+                if (target === -1) {
+                    showToast('图片已变化，裁剪未保存', 'error');
+                    return;
+                }
+                window._songEditImages[versionName][target] = newBase64;
+                renderVersionImageGrid(versionName);
+                showToast('裁剪已更新', 'success');
+            } catch (_) {
+                showToast('裁剪保存失败', 'error');
+            }
         });
     });
 
@@ -1744,22 +1767,30 @@ function renderVersionImageGrid(versionName) {
             const file = ev.target.files[0];
             const idx = parseInt(input.dataset.idx, 10);
             if (!file || Number.isNaN(idx)) return;
+            const original = (window._songEditImages[versionName] || [])[idx];
             const result = await imageProcessor.processFile(file);
             if (result.wasCompressed) showToast(`已压缩至 ${result.sizeKB}KB`, '');
             const bounds = imageProcessor.detectCropBounds(result.img);
             const needsCrop = imageProcessor.shouldOfferCrop(bounds);
+            let newBase64 = result.base64;
             if (needsCrop) {
                 const cropped = await showCropModal(result.img, bounds);
                 if (cropped !== null) {
                     const cImg = await imageProcessor.loadImage(cropped);
                     const comp = await imageProcessor.toJpegBlob(cImg);
-                    window._songEditImages[versionName][idx] = await imageProcessor.blobToBase64(comp.blob);
-                } else {
-                    window._songEditImages[versionName][idx] = result.base64;
+                    newBase64 = await imageProcessor.blobToBase64(comp.blob);
                 }
-            } else {
-                window._songEditImages[versionName][idx] = result.base64;
             }
+            // 异步处理期间如果其他图片被删除/替换，索引可能移动；按原图重新定位
+            const target = original
+                ? findImageIndex(versionName, original, idx)
+                : (idx < (window._songEditImages[versionName] || []).length ? idx : -1);
+            if (target === -1) {
+                showToast('图片已变化，替换未保存', 'error');
+                input.value = '';
+                return;
+            }
+            window._songEditImages[versionName][target] = newBase64;
             renderVersionImageGrid(versionName);
             input.value = '';
         });
