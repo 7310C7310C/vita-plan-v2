@@ -146,6 +146,272 @@ def open_score(browser, path: str, width: int = 1280):
     return ctx, page, frame, errs
 
 
+def dismiss_version_modal(page) -> None:
+    if page.locator("#version-modal").is_visible():
+        page.locator("#modalVersionBtnList .primary-version-btn").click()
+        page.wait_for_timeout(250)
+
+
+def no_horizontal_overflow(page) -> int:
+    return page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+
+
+def theme_checks(browser) -> None:
+    """青岚主题：可切换、桌面/手机布局、关键状态与默认/圣诞主题互斥。"""
+    # 1. 桌面青岚首页
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs: list[str] = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=qinglan", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    if page.evaluate("() => document.body.dataset.siteTheme") != "qinglan":
+        fail("qinglan: data-site-theme not applied")
+    if not page.evaluate("() => document.body.classList.contains('qinglan-theme')"):
+        fail("qinglan: body class missing")
+    if page.evaluate("() => document.body.classList.contains('christmas-theme')"):
+        fail("qinglan: christmas class must be removed")
+    if page.evaluate("() => document.querySelectorAll('.christmas-decoration, .snowflake-container').length"):
+        fail("qinglan: christmas decorations must not be rendered")
+    # URL 主题必须覆盖已存在的 christmas body class（模拟已发布圣诞主题）
+    override = page.evaluate("""() => {
+        document.body.classList.add('christmas-theme');
+        initTheme();
+        return {qinglan: document.body.classList.contains('qinglan-theme'),
+                christmas: document.body.classList.contains('christmas-theme'),
+                deco: document.querySelectorAll('.christmas-decoration, .snowflake-container').length};
+    }""")
+    if not override["qinglan"] or override["christmas"] or override["deco"]:
+        fail(f"qinglan: URL theme must clear an existing christmas class: {override}")
+    if "radial-gradient" not in page.evaluate("() => getComputedStyle(document.body).backgroundImage"):
+        fail("qinglan: body background not applied")
+    grid = page.evaluate("""() => {
+        const el = document.querySelector('.categories-list');
+        const cards = document.querySelectorAll('#categoriesContainer .category-card');
+        const s = getComputedStyle(el);
+        return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length,
+                count: cards.length};
+    }""")
+    if grid["display"] != "grid" or grid["cols"] != 2 or grid["count"] < 10:
+        fail(f"qinglan desktop category grid unexpected: {grid}")
+    hero = page.evaluate("""() => {
+        const el = document.getElementById('weeklyButton');
+        return {bg: getComputedStyle(el).backgroundImage,
+                title: getComputedStyle(el.querySelector('h2')).color};
+    }""")
+    if "linear-gradient" not in hero["bg"]:
+        fail(f"qinglan weekly hero background missing: {hero}")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan desktop home horizontal overflow: {no_horizontal_overflow(page)}")
+
+    # 历史面板
+    page.click("#historyButton")
+    page.wait_for_timeout(450)
+    if not page.locator("#historyPanel").evaluate("e => e.classList.contains('show')"):
+        fail("qinglan: history panel did not open")
+    page.click("#historyPanelClose")
+    page.wait_for_timeout(250)
+
+    # 搜索
+    page.fill("#searchInput", "主")
+    page.wait_for_selector("#searchResults.show", timeout=8000)
+    page.wait_for_timeout(350)
+    if page.locator("#searchResultsList .song-item").count() < 1:
+        fail("qinglan: search produced no results for 主")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan search horizontal overflow: {no_horizontal_overflow(page)}")
+    page.fill("#searchInput", "")
+    page.wait_for_timeout(250)
+
+    # 分类页双列 + SPA 导航保留主题
+    page.locator("#categoriesContainer .category-card").first.click()
+    page.wait_for_timeout(650)
+    if page.evaluate("() => document.body.dataset.siteTheme") != "qinglan":
+        fail("qinglan: theme lost after category navigation")
+    cat_grid = page.evaluate("""() => {
+        const el = document.querySelector('#category-view .songs-list');
+        const s = getComputedStyle(el);
+        return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length,
+                songs: el.querySelectorAll('.song-item').length};
+    }""")
+    if cat_grid["display"] != "grid" or cat_grid["cols"] != 2 or cat_grid["songs"] < 1:
+        fail(f"qinglan desktop song grid unexpected: {cat_grid}")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan category horizontal overflow: {no_horizontal_overflow(page)}")
+    page.click("#backButton")
+    page.wait_for_timeout(450)
+
+    # 本周页
+    page.click("#weeklyButton")
+    page.wait_for_timeout(600)
+    week_grid = page.evaluate("""() => {
+        const el = document.querySelector('#weekly-view .songs-list');
+        const s = getComputedStyle(el);
+        return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length,
+                songs: el.querySelectorAll('.song-item').length};
+    }""")
+    if week_grid["display"] != "grid" or week_grid["cols"] != 2 or week_grid["songs"] != 7:
+        fail(f"qinglan weekly grid unexpected: {week_grid}")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan weekly horizontal overflow: {no_horizontal_overflow(page)}")
+    if errs:
+        fail("qinglan home page errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # 2. 手机青岚首页：单列、无横向溢出
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                              service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=qinglan", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    layout = page.evaluate("""() => {
+        const list = document.querySelector('.categories-list');
+        const hero = document.getElementById('weeklyButton').getBoundingClientRect();
+        return {display: getComputedStyle(list).display, dir: getComputedStyle(list).flexDirection,
+                heroLeft: hero.left, heroRight: hero.right, vw: innerWidth};
+    }""")
+    if layout["display"] != "flex" or layout["dir"] != "column":
+        fail(f"qinglan mobile categories should be a single column: {layout}")
+    if layout["heroLeft"] < 0 or layout["heroRight"] > layout["vw"] + 0.5:
+        fail(f"qinglan mobile weekly hero outside viewport: {layout}")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan mobile horizontal overflow: {no_horizontal_overflow(page)}")
+    if errs:
+        fail("qinglan mobile page errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # 3. 手机图片谱：查看器控件必须在视口内
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                              service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "jt/001?theme=qinglan", wait_until="load", timeout=60000)
+    page.wait_for_function(
+        "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
+        timeout=30000,
+    )
+    page.wait_for_timeout(300)
+    controls = page.evaluate("""() => {
+        const r = document.querySelector('.page-controls-container').getBoundingClientRect();
+        return {left: r.left, right: r.right, vw: innerWidth,
+                viewerBg: getComputedStyle(document.getElementById('viewer-view')).backgroundImage};
+    }""")
+    if controls["left"] < -0.5 or controls["right"] > controls["vw"] + 0.5:
+        fail(f"qinglan mobile viewer controls outside viewport: {controls}")
+    if "radial-gradient" not in controls["viewerBg"]:
+        fail(f"qinglan viewer background not applied: {controls}")
+    if no_horizontal_overflow(page):
+        fail(f"qinglan mobile viewer horizontal overflow: {no_horizontal_overflow(page)}")
+    # 涂改模式：手机上隐藏不可用的翻页/版本控件，涂改工具必须完整落在视口内
+    page.click("#doodleEnterBtn")
+    page.wait_for_timeout(400)
+    doodle = page.evaluate("""() => {
+        const r = document.querySelector('.page-controls-container').getBoundingClientRect();
+        return {left: r.left, right: r.right, vw: innerWidth,
+                active: document.body.classList.contains('doodle-active'),
+                saveVisible: getComputedStyle(document.getElementById('doodleExitBtn')).display !== 'none',
+                fitVisible: getComputedStyle(document.getElementById('fitModeBtn')).display !== 'none',
+                prevVisible: getComputedStyle(document.getElementById('prev-song')).display !== 'none'};
+    }""")
+    if not doodle["active"] or not doodle["saveVisible"]:
+        fail(f"qinglan doodle mode not active: {doodle}")
+    if doodle["fitVisible"] or doodle["prevVisible"]:
+        fail(f"qinglan doodle mode should hide page/version controls on mobile: {doodle}")
+    if doodle["left"] < -0.5 or doodle["right"] > doodle["vw"] + 0.5:
+        fail(f"qinglan doodle controls outside viewport: {doodle}")
+    page.click("#doodleExitBtn")
+    page.wait_for_timeout(250)
+    if page.evaluate("() => document.body.classList.contains('doodle-active')"):
+        fail("qinglan: doodle-active class must be removed after saving")
+    if errs:
+        fail("qinglan viewer page errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # 3b. 首屏主题：即使 songs.json 未返回，URL 主题也应已落到 body（避免闪默认主题）
+    for q, want in (("?theme=qinglan", "qinglan"), ("?theme=1", "christmas")):
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+        page = ctx.new_page()
+        page.route("**/data/songs.json*", lambda route: route.abort())
+        page.goto(BASE + q, wait_until="domcontentloaded", timeout=60000)
+        got = page.evaluate("() => document.body.dataset.siteTheme || ''")
+        if got != want:
+            fail(f"first-paint theme {q}: body data-site-theme {got!r} != {want!r}")
+        ctx.close()
+
+    # 4. 圣诞主题仍可用，且与青岚互斥
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    if page.evaluate("() => document.body.dataset.siteTheme") != "christmas":
+        fail("christmas: data-site-theme not applied")
+    if page.evaluate("() => document.body.classList.contains('qinglan-theme')"):
+        fail("christmas: qinglan class must be absent")
+    if page.locator(".snowflake-container").count() != 1:
+        fail("christmas: snowflake container missing")
+    if page.locator(".christmas-decoration").count() < 4:
+        fail("christmas: decorations missing")
+    if page.locator(".main-title .christmas-tree-left").count() != 1:
+        fail("christmas: title trees missing")
+    # 重复应用主题不应叠加装饰/雪花 interval
+    page.evaluate("() => initTheme()")
+    page.wait_for_timeout(200)
+    if page.locator(".christmas-decoration").count() != 4 or page.locator(".snowflake-container").count() != 1:
+        fail("christmas: repeated initTheme must not duplicate decorations")
+    ctx.close()
+
+    # 6. 窄屏 320 / 平板 768：单列 + 无横向溢出；320 图片谱底栏完整
+    for width, height in ((320, 640), (768, 1024)):
+        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
+                                  has_touch=True, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + "?theme=qinglan", wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        layout = page.evaluate("""() => {
+            const list = document.querySelector('.categories-list');
+            const s = getComputedStyle(list);
+            return {display: s.display, dir: s.flexDirection,
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+        }""")
+        if layout["display"] != "flex" or layout["dir"] != "column" or layout["overflow"] != 0:
+            fail(f"qinglan {width}px home layout unexpected: {layout}")
+        if width == 320:
+            page.goto(BASE + "jt/001?theme=qinglan", wait_until="load", timeout=60000)
+            page.wait_for_function(
+                "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
+                timeout=30000,
+            )
+            page.wait_for_timeout(300)
+            r = page.evaluate("""() => {
+                const r = document.querySelector('.page-controls-container').getBoundingClientRect();
+                return {left: r.left, right: r.right, vw: innerWidth};
+            }""")
+            if r["left"] < -0.5 or r["right"] > r["vw"] + 0.5:
+                fail(f"qinglan 320px viewer controls outside viewport: {r}")
+        ctx.close()
+
+    # 5. 默认主题不被青岚样式影响
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    if page.evaluate("() => document.body.dataset.siteTheme") != "default":
+        fail("default: data-site-theme not applied")
+    if page.evaluate("() => document.body.className.split(/\\s+/).some(c => c === 'qinglan-theme' || c === 'christmas-theme')"):
+        fail("default: theme class leaked")
+    if "radial-gradient" in page.evaluate("() => getComputedStyle(document.body).backgroundImage"):
+        fail("default: qinglan background leaked")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox"])
@@ -1425,6 +1691,9 @@ def main() -> int:
         if page.frame_locator("#v2Frame").locator("body").evaluate("() => window.__hymn.engine.playing"):
             fail("mass guard: dismissed confirm must not start playback")
         ctx.close()
+
+        # 青岚主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
+        theme_checks(browser)
 
         browser.close()
 

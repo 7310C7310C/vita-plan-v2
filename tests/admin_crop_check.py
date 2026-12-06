@@ -834,6 +834,101 @@ def main() -> int:
         check(replace_race["second"] == [1200, 1600],
               f"C must stay untouched: {replace_race}")
 
+        # --- 5. 站点主题：HTML body class 读写 + 设置下拉 --------------------
+        ctx2 = browser.new_context(viewport={"width": 1400, "height": 1000})
+        page2 = ctx2.new_page()
+        page2.goto(BASE + "admin/", wait_until="load", timeout=60000)
+        page2.wait_for_function(
+            "() => typeof setThemeInHtml === 'function' && typeof themeFromHtml === 'function'"
+        )
+        theme_cases = page2.evaluate(
+            """() => {
+                const cases = [
+                    ['<html><body><main></main></body></html>', 'qinglan'],
+                    ['<html><body class="christmas-theme"><main></main></body></html>', 'qinglan'],
+                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'qinglan'],
+                    ['<html><body class="x qinglan-theme y"><main></main></body></html>', 'christmas'],
+                    ['<html><body class="qinglan-theme"><main></main></body></html>', 'default'],
+                    ['<html><body class="qinglan-theme-x"><main></main></body></html>', 'default'],
+                    ['<html><body class=christmas-theme><main></main></body></html>', 'default'],
+                    ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'qinglan'],
+                ];
+                return cases.map(([html, theme]) => {
+                    const out = setThemeInHtml(html, theme);
+                    return {out, back: themeFromHtml(out)};
+                });
+            }"""
+        )
+        for case in theme_cases:
+            check(case["back"] in ("qinglan", "christmas", "default"),
+                  f"themeFromHtml returned invalid theme: {case}")
+        check([c["back"] for c in theme_cases] ==
+              ["qinglan", "qinglan", "qinglan", "christmas", "default", "default", "default", "qinglan"],
+              f"setThemeInHtml/themeFromHtml round-trip failed: {theme_cases}")
+        check("foo bar qinglan-theme" in theme_cases[2]["out"],
+              f"setThemeInHtml must preserve other body classes: {theme_cases[2]}")
+        check("<body>" in theme_cases[4]["out"],
+              f"default theme should remove theme class: {theme_cases[4]}")
+        check("qinglan-theme-x" in theme_cases[5]["out"],
+              f"substring class must not be partially removed: {theme_cases[5]}")
+        check('data-x="1"' in theme_cases[7]["out"] and "foo bar qinglan-theme" in theme_cases[7]["out"],
+              f"other body attrs/classes must be preserved: {theme_cases[7]}")
+
+        page2.evaluate(
+            """() => {
+                document.getElementById('loginView').style.display = 'none';
+                const m = document.getElementById('mainView');
+                m.style.display = 'block';
+                m.classList.add('active');
+                const ov = document.getElementById('mainLoadingOverlay');
+                if (ov) ov.style.display = 'none';
+                appState.originalIndexHtml = '<html><body class="christmas-theme"></body></html>';
+                appState.workingIndexHtml = appState.originalIndexHtml;
+                appState.siteTheme = themeFromHtml(appState.originalIndexHtml);
+                appState.pendingChanges = [];
+                appState.pendingImageOps = [];
+                appState.workingSongsData = {weeklySongs: {updateDate: 'x', songs: []}, categories: {}};
+                renderSettings();
+            }"""
+        )
+        page2.wait_for_selector("#themeSelect", state="visible", timeout=10000)
+        check(page2.input_value("#themeSelect") == "christmas",
+              "admin theme select must reflect the current Christmas theme")
+        page2.select_option("#themeSelect", "qinglan")
+        page2.wait_for_timeout(250)
+        changed = page2.evaluate(
+            "() => ({theme: appState.siteTheme, pending: appState.pendingChanges.map(c => c.description)})"
+        )
+        check(changed["theme"] == "qinglan", f"admin theme select did not update state: {changed}")
+        check(any("青岚" in d for d in changed["pending"]),
+              f"admin theme change missing pending record: {changed}")
+        page2.select_option("#themeSelect", "christmas")
+        page2.wait_for_timeout(250)
+        reverted = page2.evaluate(
+            "() => ({theme: appState.siteTheme, pending: appState.pendingChanges.length})"
+        )
+        check(reverted["theme"] == "christmas" and reverted["pending"] == 0,
+              f"admin theme net-zero detection failed: {reverted}")
+
+        # 旧版圣诞开关草稿：回退到默认主题时必须清掉 settings:christmas，不能卡发布
+        page2.evaluate("""() => {
+            appState.originalIndexHtml = '<html><body></body></html>';
+            appState.workingIndexHtml = appState.originalIndexHtml;
+            appState.siteTheme = 'default';
+            appState.pendingChanges = [{type: 'settings', description: '开启圣诞主题',
+                                        _dedupKey: 'settings:christmas', time: 1}];
+            appState.pendingImageOps = [];
+            renderSettings();
+        }""")
+        page2.select_option("#themeSelect", "qinglan")
+        page2.wait_for_timeout(150)
+        page2.select_option("#themeSelect", "default")
+        page2.wait_for_timeout(150)
+        legacy = page2.evaluate("() => ({theme: appState.siteTheme, pending: appState.pendingChanges})")
+        check(legacy["theme"] == "default" and legacy["pending"] == [],
+              f"legacy settings:christmas must be cleared on net-zero: {legacy}")
+        ctx2.close()
+
         browser.close()
 
     if errors:

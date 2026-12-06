@@ -339,6 +339,48 @@ const github = {
     }
 };
 
+// ==================== 站点主题 ====================
+const SITE_THEME_LABELS = {
+    default: '默认主题',
+    qinglan: '青岚主题',
+    christmas: '圣诞主题'
+};
+
+/* 从 index.html 的 body class 读取当前主题 */
+function themeFromHtml(html) {
+    const m = String(html || '').match(
+        /<body\b[^>]*\bclass\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i);
+    const cls = m ? (m[2] !== undefined ? m[2] : m[3]) : '';
+    if (/(^|\s)qinglan-theme(\s|$)/.test(cls)) return 'qinglan';
+    if (/(^|\s)christmas-theme(\s|$)/.test(cls)) return 'christmas';
+    return 'default';
+}
+
+/* 把主题写进 index.html/404.html 的 body class，保留其他 class */
+function setThemeInHtml(html, theme) {
+    const next = (theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
+    return String(html).replace(/<body\b([^>]*)>/i, function(_, attrs) {
+        let existing = '';
+        let cleaned = attrs.replace(
+            /\s+class\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i,
+            function(__, _quote, quoted, unquoted) {
+                existing = quoted !== undefined ? quoted : unquoted;
+                return '';
+            });
+        let classes = existing.replace(/(^|\s)(?:qinglan-theme|christmas-theme)(?=\s|$)/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (next === 'qinglan') classes = classes ? classes + ' qinglan-theme' : 'qinglan-theme';
+        else if (next === 'christmas') classes = classes ? classes + ' christmas-theme' : 'christmas-theme';
+        cleaned = cleaned.replace(/\s+$/, '');
+        return '<body' + cleaned + (classes ? ' class="' + classes + '"' : '') + '>';
+    });
+}
+
+function themeLabel(theme) {
+    return SITE_THEME_LABELS[theme] || SITE_THEME_LABELS.default;
+}
+
 // ==================== 应用状态管理 ====================
 const appState = {
     originalSongsData: null,      // GitHub 上的原始 data/songs.json
@@ -352,6 +394,7 @@ const appState = {
     originalSongsJsonSha: null,
     pendingImageOps: [],          // { type: 'add'|'delete', filename, data (base64) }
     pendingChanges: [],           // 人类可读的变更描述
+    siteTheme: 'default',         // 站点主题：default | qinglan | christmas
     lastCommitSha: null,
     lastCommitMessage: null,
     imageFileCache: null,         // GitHub 上 img/ 的文件列表缓存
@@ -387,7 +430,7 @@ function persistWorkingState() {
         songs: appState.workingSongsData,
         script: appState.workingScriptJs,
         index: appState.workingIndexHtml,
-        christmasTheme: !!appState.christmasTheme
+        siteTheme: appState.siteTheme
     }).catch(() => {});
 }
 
@@ -417,18 +460,17 @@ async function restoreWorkingState() {
     appState.workingSongsData = saved.songs;
     if (typeof saved.script === 'string') appState.workingScriptJs = saved.script;
     if (typeof saved.index === 'string') appState.workingIndexHtml = saved.index;
-    appState.christmasTheme = !!saved.christmasTheme;
+    appState.siteTheme = saved.siteTheme || (saved.christmasTheme ? 'christmas' : 'default');
     showToast('已恢复未发布的本地更改', '');
 }
 
 /* 发布前确认待发布记录背后确实有数据差异，避免刷新丢稿后发出空提交 */
 function hasWorkingDiff() {
     if (!appState.workingSongsData || !appState.originalSongsData) return false;
-    const origTheme = (appState.originalIndexHtml || '').includes('christmas-theme');
     return JSON.stringify(appState.workingSongsData) !== JSON.stringify(appState.originalSongsData) ||
         (appState.workingIndexHtml || '') !== (appState.originalIndexHtml || '') ||
         (appState.workingScriptJs || '') !== (appState.originalScriptJs || '') ||
-        !!appState.christmasTheme !== origTheme ||
+        appState.siteTheme !== themeFromHtml(appState.originalIndexHtml || '') ||
         appState.pendingImageOps.length > 0;
 }
 
@@ -443,8 +485,7 @@ async function clearPendingChanges() {
     if (appState.originalIndexHtml) {
         appState.workingIndexHtml = appState.originalIndexHtml;
         // 恢复主题状态
-        appState.christmasTheme = appState.originalIndexHtml.includes('class="christmas-theme"') ||
-                                  appState.originalIndexHtml.includes("class='christmas-theme'");
+        appState.siteTheme = themeFromHtml(appState.originalIndexHtml);
     }
     appState.pendingChanges = [];
     appState.pendingImageOps = [];
@@ -708,9 +749,8 @@ async function loadAllData() {
             }
         }
 
-        // 检查圣诞主题状态
-        appState.christmasTheme = appState.originalIndexHtml.includes('class="christmas-theme"') ||
-                                  appState.originalIndexHtml.includes("class='christmas-theme'");
+        // 检查站点主题状态（兼容旧版圣诞开关）
+        appState.siteTheme = themeFromHtml(appState.originalIndexHtml);
 
         // 获取上次发布信息
         const savedLastCommit = await idb.getState('last_commit');
@@ -748,7 +788,7 @@ function renderDashboard() {
     $('dashSongsInfo').textContent = `${catNames.length} 个分类 · ${totalSongs} 首歌曲`;
 
     // 设置信息
-    $('dashSettingsInfo').textContent = appState.christmasTheme ? '🎄 圣诞主题已开启' : '🎵 普通主题';
+    $('dashSettingsInfo').textContent = '🎨 ' + themeLabel(appState.siteTheme);
 
     updatePendingUI();
     // 发布信息：一行显示时间和内容
@@ -2989,13 +3029,14 @@ function renderSettings() {
     $('settingsContainer').innerHTML = `
         <div class="setting-item">
             <div class="setting-item-left">
-                <div class="setting-item-label">🎄 圣诞主题</div>
-                <div class="setting-item-desc">开启后网站显示雪花、圣诞树等装饰元素</div>
+                <div class="setting-item-label">🎨 站点主题</div>
+                <div class="setting-item-desc">切换全站外观；发布后生效。青岚为优雅现代浅色主题，圣诞主题含雪花与圣诞树装饰。</div>
             </div>
-            <label class="toggle-switch">
-                <input type="checkbox" id="christmasToggle" ${appState.christmasTheme ? 'checked' : ''}>
-                <span class="toggle-slider"></span>
-            </label>
+            <select class="form-select" id="themeSelect" aria-label="站点主题" style="width:172px;flex:0 0 auto;">
+                <option value="default" ${appState.siteTheme === 'default' ? 'selected' : ''}>默认主题</option>
+                <option value="qinglan" ${appState.siteTheme === 'qinglan' ? 'selected' : ''}>青岚主题</option>
+                <option value="christmas" ${appState.siteTheme === 'christmas' ? 'selected' : ''}>圣诞主题</option>
+            </select>
         </div>
         <div class="setting-item">
             <div class="setting-item-left">
@@ -3006,20 +3047,23 @@ function renderSettings() {
         </div>
     `;
 
-    $('christmasToggle').addEventListener('change', () => {
-        appState.christmasTheme = $('christmasToggle').checked;
-        const dedupKey = 'settings:christmas';
-        addPendingChange('settings', appState.christmasTheme ? '开启圣诞主题' : '关闭圣诞主题', null, dedupKey);
+    $('themeSelect').addEventListener('change', () => {
+        appState.siteTheme = $('themeSelect').value;
+        if (!SITE_THEME_LABELS[appState.siteTheme]) appState.siteTheme = 'default';
+        const dedupKey = 'settings:theme';
+        // 旧版草稿用的是 settings:christmas；切换主题时把它并入新 key
+        appState.pendingChanges = appState.pendingChanges.filter(c => c._dedupKey !== 'settings:christmas');
+        addPendingChange('settings', '切换站点主题：' + themeLabel(appState.siteTheme), null, dedupKey);
         // 净零检测：若与原始状态一致则自动清除
-        const origTheme = appState.originalIndexHtml.includes('class="christmas-theme"') ||
-                          appState.originalIndexHtml.includes("class='christmas-theme'");
-        if (appState.christmasTheme === origTheme) {
-            appState.pendingChanges = appState.pendingChanges.filter(c => c._dedupKey !== dedupKey);
+        const origTheme = themeFromHtml(appState.originalIndexHtml || '');
+        if (appState.siteTheme === origTheme) {
+            appState.pendingChanges = appState.pendingChanges.filter(
+                c => c._dedupKey !== dedupKey && c._dedupKey !== 'settings:christmas');
             updatePendingUI();
             idb.putState('pending_changes', appState.pendingChanges).catch(() => {});
             showToast('主题与原始设置一致，无需发布', '');
         } else {
-            showToast('设置已保存（待发布）', 'success');
+            showToast('主题已切换为' + themeLabel(appState.siteTheme) + '（待发布）', 'success');
         }
     });
 
@@ -3225,16 +3269,10 @@ async function doActualPublish(commitMsg, newVersion, latestSha) {
         }
         indexContent = indexContent.replace(/assets\/js\/script\.js\?v=[^"]*/, `assets/js/script.js?v=${newVersion}`);
         indexContent = indexContent.replace(/assets\/css\/style\.css\?v=[^"]*/, `assets/css/style.css?v=${newVersion}`);
+        indexContent = indexContent.replace(/assets\/css\/theme-qinglan\.css\?v=[^"]*/, `assets/css/theme-qinglan.css?v=${newVersion}`);
 
-        // 4. 更新 index.html 圣诞主题
-        if (appState.christmasTheme) {
-            if (!indexContent.includes('christmas-theme')) {
-                indexContent = indexContent.replace('<body', '<body class="christmas-theme"');
-            }
-        } else {
-            indexContent = indexContent.replace(/class="christmas-theme"/g, '');
-            indexContent = indexContent.replace(/class='christmas-theme'/g, '');
-        }
+        // 4. 更新 index.html 的站点主题（默认/青岚/圣诞）
+        indexContent = setThemeInHtml(indexContent, appState.siteTheme);
 
         // 6. 序列化 data/songs.json
         const songsContent = JSON.stringify(appState.workingSongsData, null, 2);

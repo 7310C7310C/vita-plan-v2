@@ -567,6 +567,7 @@ function restoreViewerScroll() {
     }, 0);
 }
 function v2CloseViewerUI() {
+    stopDoodleIfActive();
     if (window.VP2UI) VP2UI.leave();
     setViewerScrollLock(false);
     viewerView.style.display = 'none';
@@ -627,27 +628,39 @@ function isV2DeepLink() {
     } catch (e) { return false; }
 }
 
-// 初始化主题设置
-function initTheme() {
-    // 优先检查URL参数，如果存在?theme=1，以此为准
-    const urlParams = new URLSearchParams(window.location.search);
-    const themeParam = urlParams.get('theme');
-    
-    if (themeParam === '1') {
-        // URL参数为1，强制启用圣诞主题
-        document.body.classList.add('christmas-theme');
-        addChristmasDecorations();
-    } else {
-        // 没有URL参数或参数不为1，检查HTML中的类
-        if (document.body.classList.contains('christmas-theme')) {
-            // 如果HTML中已经有圣诞主题类，启用圣诞主题
+// 站点主题：默认 / 青岚 / 圣诞
+// 切换只改 body class；青岚装饰全部由 CSS 完成，圣诞沿用原有雪花/装饰逻辑。
+function applySiteTheme(theme) {
+    const next = (theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
+    document.body.classList.toggle('christmas-theme', next === 'christmas');
+    document.body.classList.toggle('qinglan-theme', next === 'qinglan');
+    document.body.dataset.siteTheme = next;
+    if (next === 'christmas') {
+        // 重复调用时不要叠加装饰或第二个雪花 interval
+        if (!document.querySelector('.christmas-decoration') &&
+            !document.querySelector('.snowflake-container')) {
             addChristmasDecorations();
-        } else {
-            // 确保移除圣诞主题
-            document.body.classList.remove('christmas-theme');
-            removeChristmasDecorations();
         }
+    } else {
+        removeChristmasDecorations();
     }
+    return next;
+}
+
+// 初始化主题设置
+// ?theme=qinglan|2 预览青岚；?theme=christmas|1 预览圣诞；?theme=default|0 关闭。
+// 无参数时沿用 HTML body 上的主题类（后台选择的结果）。
+function initTheme() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const themeParam = (urlParams.get('theme') || '').toLowerCase();
+    let theme;
+    if (themeParam === '1' || themeParam === 'christmas') theme = 'christmas';
+    else if (themeParam === '2' || themeParam === 'qinglan') theme = 'qinglan';
+    else if (themeParam === '0' || themeParam === 'default' || themeParam === 'off') theme = 'default';
+    else if (document.body.classList.contains('qinglan-theme')) theme = 'qinglan';
+    else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
+    else theme = 'default';
+    applySiteTheme(theme);
 }
 
 // 添加圣诞装饰
@@ -1786,7 +1799,15 @@ function goToNextSong() {
 }
 
 // 关闭查看器
+function stopDoodleIfActive() {
+    if (document.body.classList.contains('doodle-active')) {
+        const btn = document.getElementById('doodleExitBtn');
+        if (btn) btn.click();
+    }
+    document.body.classList.remove('doodle-active');
+}
 function closeViewer() {
+    stopDoodleIfActive();
     if (window.VP2UI) VP2UI.leave();
     setViewerScrollLock(false);
     loadingOverlay.style.display = 'none';
@@ -2636,6 +2657,7 @@ sheetImage.addEventListener('load', syncDoodleCanvasSize);
 // 涂鸦按钮逻辑
 doodleEnterBtn.addEventListener('click', () => {
     isDoodleMode = true;
+    document.body.classList.add('doodle-active');
     doodleCanvas.style.pointerEvents = 'auto';
     doodleEnterBtn.style.display = 'none';
     doodleExitBtn.style.display = 'inline-block';
@@ -2661,6 +2683,7 @@ doodleEnterBtn.addEventListener('click', () => {
 });
 doodleExitBtn.addEventListener('click', () => {
     isDoodleMode = false;
+    document.body.classList.remove('doodle-active');
     doodleCanvas.style.pointerEvents = 'none';
     doodleEnterBtn.style.display = 'inline-block';
     doodleExitBtn.style.display = 'none';
