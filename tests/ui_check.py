@@ -543,6 +543,61 @@ def theme_checks(browser) -> None:
     ctx.close()
 
 
+def scheme_checks(browser) -> None:
+    """20 原版配色预览方案：类名/CSS 加载、无新增文案、桌面与手机无溢出。"""
+    from pathlib import Path
+    import re
+    css_file = Path(__file__).resolve().parent.parent / "assets/css/theme-schemes.css"
+    css_text = css_file.read_text(encoding="utf-8")
+    if re.search(r'\bcontent\s*:\s*["\'][^"\']+["\']', css_text):
+        fail("scheme CSS must not add new text through content:")
+    for n in range(1, 21):
+        for width, height, mobile in ((1440, 900, False), (1024, 768, False),
+                                      (844, 390, True), (390, 844, True)):
+            kw = {"viewport": {"width": width, "height": height}, "service_workers": "block"}
+            if mobile:
+                kw.update(is_mobile=True, has_touch=True)
+            ctx = browser.new_context(**kw)
+            page = ctx.new_page()
+            errs: list[str] = []
+            page.on("pageerror", lambda e: errs.append(str(e)))
+            page.goto(BASE + f"?theme=s{n}", wait_until="load", timeout=60000)
+            wait_app(page)
+            dismiss_version_modal(page)
+            info = page.evaluate("""() => ({
+                cls: document.body.className,
+                theme: document.body.dataset.siteTheme,
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                css: [...document.styleSheets].some(s => (s.href || '').includes('theme-schemes.css')),
+                cats: document.querySelectorAll('#categoriesContainer .category-card').length,
+            })""")
+            if f"scheme-s{n}" not in info["cls"] or info["theme"] != "scheme":
+                fail(f"scheme s{n} {width}px class/theme not applied: {info}")
+            if not info["css"]:
+                fail(f"scheme s{n} {width}px theme-schemes.css not loaded: {info}")
+            if info["overflow"] != 0:
+                fail(f"scheme s{n} {width}px horizontal overflow {info['overflow']}")
+            if info["cats"] < 10:
+                fail(f"scheme s{n} {width}px category cards missing: {info}")
+            title = page.evaluate("""() => {
+                const h = document.querySelector('.main-title');
+                const r = document.createRange();
+                r.selectNodeContents(h);
+                const t = r.getBoundingClientRect();
+                const buttons = [...document.querySelectorAll('.language-button, .history-button')]
+                    .filter(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0)
+                    .map(e => e.getBoundingClientRect());
+                const overlap = buttons.some(b =>
+                    !(t.right <= b.left || t.left >= b.right || t.bottom <= b.top || t.top >= b.bottom));
+                return {x: t.x, y: t.y, w: t.width, h: t.height, overlap};
+            }""")
+            if title["overlap"]:
+                fail(f"scheme s{n} {width}px fixed buttons overlap the main title: {title}")
+            if errs:
+                fail(f"scheme s{n} {width}px page errors: " + " | ".join(errs[:2]))
+            ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox"])
@@ -1825,6 +1880,7 @@ def main() -> int:
 
         # 杂志主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
         theme_checks(browser)
+        scheme_checks(browser)
 
         browser.close()
 
