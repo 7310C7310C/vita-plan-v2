@@ -157,45 +157,55 @@ def no_horizontal_overflow(page) -> int:
 
 
 def theme_checks(browser) -> None:
-    """琥珀主题：可切换、桌面/手机布局、关键状态与默认/圣诞主题互斥。"""
-    # 1. 桌面琥珀首页
+    """铅字主题：可切换、桌面/手机布局、关键状态与默认/圣诞主题互斥。"""
+    # 1. 桌面铅字首页
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     errs: list[str] = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "?theme=amber", wait_until="load", timeout=60000)
+    page.goto(BASE + "?theme=editorial", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
-    if page.evaluate("() => document.body.dataset.siteTheme") != "amber":
-        fail("amber: data-site-theme not applied")
-    if not page.evaluate("() => document.body.classList.contains('amber-theme')"):
-        fail("amber: body class missing")
+    if page.evaluate("() => document.body.dataset.siteTheme") != "editorial":
+        fail("editorial: data-site-theme not applied")
+    if not page.evaluate("() => document.body.classList.contains('editorial-theme')"):
+        fail("editorial: body class missing")
     if page.evaluate("() => document.body.classList.contains('christmas-theme')"):
-        fail("amber: christmas class must be removed")
+        fail("editorial: christmas class must be removed")
     if page.evaluate("() => document.querySelectorAll('.christmas-decoration, .snowflake-container').length"):
-        fail("amber: christmas decorations must not be rendered")
+        fail("editorial: christmas decorations must not be rendered")
     # URL 主题必须覆盖已存在的 christmas body class（模拟已发布圣诞主题）
     override = page.evaluate("""() => {
         document.body.classList.add('christmas-theme');
         initTheme();
-        return {amber: document.body.classList.contains('amber-theme'),
+        return {editorial: document.body.classList.contains('editorial-theme'),
                 christmas: document.body.classList.contains('christmas-theme'),
                 deco: document.querySelectorAll('.christmas-decoration, .snowflake-container').length};
     }""")
-    if not override["amber"] or override["christmas"] or override["deco"]:
-        fail(f"amber: URL theme must clear an existing christmas class: {override}")
-    # 旧 ?theme=qinglan 链接应继续显示琥珀
+    if not override["editorial"] or override["christmas"] or override["deco"]:
+        fail(f"editorial: URL theme must clear an existing christmas class: {override}")
+    # 旧 ?theme=qinglan 链接应继续显示铅字
     alias = page.evaluate("""() => {
         history.replaceState(null, '', '?theme=qinglan');
         initTheme();
         return {theme: document.body.dataset.siteTheme,
-                amber: document.body.classList.contains('amber-theme'),
+                editorial: document.body.classList.contains('editorial-theme'),
                 qinglan: document.body.classList.contains('qinglan-theme')};
     }""")
-    if alias["theme"] != "amber" or not alias["amber"] or alias["qinglan"]:
-        fail(f"amber: legacy ?theme=qinglan alias failed: {alias}")
-    if "radial-gradient" not in page.evaluate("() => getComputedStyle(document.body).backgroundImage"):
-        fail("amber: body background not applied")
+    if alias["theme"] != "editorial" or not alias["editorial"] or alias["qinglan"]:
+        fail(f"editorial: legacy ?theme=qinglan alias failed: {alias}")
+    alias2 = page.evaluate("""() => {
+        history.replaceState(null, '', '?theme=amber');
+        initTheme();
+        return {theme: document.body.dataset.siteTheme,
+                editorial: document.body.classList.contains('editorial-theme'),
+                amber: document.body.classList.contains('amber-theme')};
+    }""")
+    if alias2["theme"] != "editorial" or not alias2["editorial"] or alias2["amber"]:
+        fail(f"editorial: legacy ?theme=amber alias failed: {alias2}")
+    body_bg = page.evaluate("() => ({image: getComputedStyle(document.body).backgroundImage, color: getComputedStyle(document.body).backgroundColor})")
+    if body_bg["image"] != "none" or body_bg["color"] != "rgb(246, 247, 246)":
+        fail(f"editorial: body should be flat paper: {body_bg}")
     grid = page.evaluate("""() => {
         const el = document.querySelector('.categories-list');
         const cards = document.querySelectorAll('#categoriesContainer .category-card');
@@ -204,22 +214,38 @@ def theme_checks(browser) -> None:
                 count: cards.length};
     }""")
     if grid["display"] != "grid" or grid["cols"] != 2 or grid["count"] < 10:
-        fail(f"amber desktop category grid unexpected: {grid}")
+        fail(f"editorial desktop category grid unexpected: {grid}")
+    counter = page.evaluate("""() => {
+        const list = document.querySelector('.categories-list');
+        const card = document.querySelector('.categories-list .category-card');
+        if (!list || !card) return null;
+        return {content: getComputedStyle(card, '::before').content,
+                reset: getComputedStyle(list).counterReset,
+                increment: getComputedStyle(card).counterIncrement};
+    }""")
+    if not counter:
+        fail("editorial category index is missing")
+    elif not (counter["content"] in ('"01"', '01') or
+              counter["content"].startswith('counter(ed-cat')):
+        fail(f"editorial category index should start at 01: {counter}")
+    elif "ed-cat" not in counter["reset"] or "ed-cat" not in counter["increment"]:
+        fail(f"editorial category index counter is not wired: {counter}")
     hero = page.evaluate("""() => {
         const el = document.getElementById('weeklyButton');
-        return {bg: getComputedStyle(el).backgroundImage,
+        return {bg: getComputedStyle(el).backgroundColor,
+                image: getComputedStyle(el).backgroundImage,
                 title: getComputedStyle(el.querySelector('h2')).color};
     }""")
-    if "linear-gradient" not in hero["bg"]:
-        fail(f"amber weekly hero background missing: {hero}")
+    if hero["image"] != "none" or hero["bg"] != "rgb(17, 19, 21)":
+        fail(f"editorial weekly strip should be flat ink: {hero}")
     if no_horizontal_overflow(page):
-        fail(f"amber desktop home horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial desktop home horizontal overflow: {no_horizontal_overflow(page)}")
 
     # 历史面板
     page.click("#historyButton")
     page.wait_for_timeout(450)
     if not page.locator("#historyPanel").evaluate("e => e.classList.contains('show')"):
-        fail("amber: history panel did not open")
+        fail("editorial: history panel did not open")
     page.click("#historyPanelClose")
     page.wait_for_timeout(250)
 
@@ -228,17 +254,17 @@ def theme_checks(browser) -> None:
     page.wait_for_selector("#searchResults.show", timeout=8000)
     page.wait_for_timeout(350)
     if page.locator("#searchResultsList .song-item").count() < 1:
-        fail("amber: search produced no results for 主")
+        fail("editorial: search produced no results for 主")
     if no_horizontal_overflow(page):
-        fail(f"amber search horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial search horizontal overflow: {no_horizontal_overflow(page)}")
     page.fill("#searchInput", "")
     page.wait_for_timeout(250)
 
     # 分类页双列 + SPA 导航保留主题
     page.locator("#categoriesContainer .category-card").first.click()
     page.wait_for_timeout(650)
-    if page.evaluate("() => document.body.dataset.siteTheme") != "amber":
-        fail("amber: theme lost after category navigation")
+    if page.evaluate("() => document.body.dataset.siteTheme") != "editorial":
+        fail("editorial: theme lost after category navigation")
     cat_grid = page.evaluate("""() => {
         const el = document.querySelector('#category-view .songs-list');
         const s = getComputedStyle(el);
@@ -246,9 +272,9 @@ def theme_checks(browser) -> None:
                 songs: el.querySelectorAll('.song-item').length};
     }""")
     if cat_grid["display"] != "grid" or cat_grid["cols"] != 2 or cat_grid["songs"] < 1:
-        fail(f"amber desktop song grid unexpected: {cat_grid}")
+        fail(f"editorial desktop song grid unexpected: {cat_grid}")
     if no_horizontal_overflow(page):
-        fail(f"amber category horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial category horizontal overflow: {no_horizontal_overflow(page)}")
     page.click("#backButton")
     page.wait_for_timeout(450)
 
@@ -262,20 +288,20 @@ def theme_checks(browser) -> None:
                 songs: el.querySelectorAll('.song-item').length};
     }""")
     if week_grid["display"] != "grid" or week_grid["cols"] != 2 or week_grid["songs"] != 7:
-        fail(f"amber weekly grid unexpected: {week_grid}")
+        fail(f"editorial weekly grid unexpected: {week_grid}")
     if no_horizontal_overflow(page):
-        fail(f"amber weekly horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial weekly horizontal overflow: {no_horizontal_overflow(page)}")
     if errs:
-        fail("amber home page errors: " + " | ".join(errs[:3]))
+        fail("editorial home page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
-    # 2. 手机琥珀首页：单列、无横向溢出
+    # 2. 手机铅字首页：单列、无横向溢出
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
                               service_workers="block")
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "?theme=amber", wait_until="load", timeout=60000)
+    page.goto(BASE + "?theme=editorial", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
     layout = page.evaluate("""() => {
@@ -285,13 +311,13 @@ def theme_checks(browser) -> None:
                 heroLeft: hero.left, heroRight: hero.right, vw: innerWidth};
     }""")
     if layout["display"] != "flex" or layout["dir"] != "column":
-        fail(f"amber mobile categories should be a single column: {layout}")
+        fail(f"editorial mobile categories should be a single column: {layout}")
     if layout["heroLeft"] < 0 or layout["heroRight"] > layout["vw"] + 0.5:
-        fail(f"amber mobile weekly hero outside viewport: {layout}")
+        fail(f"editorial mobile weekly hero outside viewport: {layout}")
     if no_horizontal_overflow(page):
-        fail(f"amber mobile horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial mobile horizontal overflow: {no_horizontal_overflow(page)}")
     if errs:
-        fail("amber mobile page errors: " + " | ".join(errs[:3]))
+        fail("editorial mobile page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
     # 3. 手机图片谱：查看器控件必须在视口内
@@ -300,7 +326,7 @@ def theme_checks(browser) -> None:
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "jt/001?theme=amber", wait_until="load", timeout=60000)
+    page.goto(BASE + "jt/001?theme=editorial", wait_until="load", timeout=60000)
     page.wait_for_function(
         "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
         timeout=30000,
@@ -312,11 +338,12 @@ def theme_checks(browser) -> None:
                 viewerBg: getComputedStyle(document.getElementById('viewer-view')).backgroundImage};
     }""")
     if controls["left"] < -0.5 or controls["right"] > controls["vw"] + 0.5:
-        fail(f"amber mobile viewer controls outside viewport: {controls}")
-    if "radial-gradient" not in controls["viewerBg"]:
-        fail(f"amber viewer background not applied: {controls}")
+        fail(f"editorial mobile viewer controls outside viewport: {controls}")
+    viewer_bg = page.evaluate("() => ({image: getComputedStyle(document.getElementById('viewer-view')).backgroundImage, color: getComputedStyle(document.getElementById('viewer-view')).backgroundColor})")
+    if viewer_bg["image"] != "none" or viewer_bg["color"] != "rgb(10, 10, 10)":
+        fail(f"editorial viewer should be flat black: {viewer_bg}")
     if no_horizontal_overflow(page):
-        fail(f"amber mobile viewer horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"editorial mobile viewer horizontal overflow: {no_horizontal_overflow(page)}")
     # 涂改模式：手机上隐藏不可用的翻页/版本控件，涂改工具必须完整落在视口内
     page.click("#doodleEnterBtn")
     page.wait_for_timeout(400)
@@ -329,21 +356,22 @@ def theme_checks(browser) -> None:
                 prevVisible: getComputedStyle(document.getElementById('prev-song')).display !== 'none'};
     }""")
     if not doodle["active"] or not doodle["saveVisible"]:
-        fail(f"amber doodle mode not active: {doodle}")
+        fail(f"editorial doodle mode not active: {doodle}")
     if doodle["fitVisible"] or doodle["prevVisible"]:
-        fail(f"amber doodle mode should hide page/version controls on mobile: {doodle}")
+        fail(f"editorial doodle mode should hide page/version controls on mobile: {doodle}")
     if doodle["left"] < -0.5 or doodle["right"] > doodle["vw"] + 0.5:
-        fail(f"amber doodle controls outside viewport: {doodle}")
+        fail(f"editorial doodle controls outside viewport: {doodle}")
     page.click("#doodleExitBtn")
     page.wait_for_timeout(250)
     if page.evaluate("() => document.body.classList.contains('doodle-active')"):
-        fail("amber: doodle-active class must be removed after saving")
+        fail("editorial: doodle-active class must be removed after saving")
     if errs:
-        fail("amber viewer page errors: " + " | ".join(errs[:3]))
+        fail("editorial viewer page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
     # 3b. 首屏主题：即使 songs.json 未返回，URL 主题也应已落到 body（避免闪默认主题）
-    for q, want in (("?theme=amber", "amber"), ("?theme=qinglan", "amber"), ("?theme=1", "christmas")):
+    for q, want in (("?theme=editorial", "editorial"), ("?theme=amber", "editorial"),
+                    ("?theme=qinglan", "editorial"), ("?theme=1", "christmas")):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
         page = ctx.new_page()
         page.route("**/data/songs.json*", lambda route: route.abort())
@@ -353,7 +381,7 @@ def theme_checks(browser) -> None:
             fail(f"first-paint theme {q}: body data-site-theme {got!r} != {want!r}")
         ctx.close()
 
-    # 4. 圣诞主题仍可用，且与琥珀互斥
+    # 4. 圣诞主题仍可用，且与铅字互斥
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
@@ -361,8 +389,8 @@ def theme_checks(browser) -> None:
     dismiss_version_modal(page)
     if page.evaluate("() => document.body.dataset.siteTheme") != "christmas":
         fail("christmas: data-site-theme not applied")
-    if page.evaluate("() => document.body.classList.contains('amber-theme')"):
-        fail("christmas: amber class must be absent")
+    if page.evaluate("() => document.body.classList.contains('editorial-theme')"):
+        fail("christmas: editorial class must be absent")
     if page.locator(".snowflake-container").count() != 1:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
@@ -381,7 +409,7 @@ def theme_checks(browser) -> None:
         ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
                                   has_touch=True, service_workers="block")
         page = ctx.new_page()
-        page.goto(BASE + "?theme=amber", wait_until="load", timeout=60000)
+        page.goto(BASE + "?theme=editorial", wait_until="load", timeout=60000)
         wait_app(page)
         dismiss_version_modal(page)
         layout = page.evaluate("""() => {
@@ -391,9 +419,9 @@ def theme_checks(browser) -> None:
                     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
         }""")
         if layout["display"] != "flex" or layout["dir"] != "column" or layout["overflow"] != 0:
-            fail(f"amber {width}px home layout unexpected: {layout}")
+            fail(f"editorial {width}px home layout unexpected: {layout}")
         if width == 320:
-            page.goto(BASE + "jt/001?theme=amber", wait_until="load", timeout=60000)
+            page.goto(BASE + "jt/001?theme=editorial", wait_until="load", timeout=60000)
             page.wait_for_function(
                 "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
                 timeout=30000,
@@ -404,10 +432,22 @@ def theme_checks(browser) -> None:
                 return {left: r.left, right: r.right, vw: innerWidth};
             }""")
             if r["left"] < -0.5 or r["right"] > r["vw"] + 0.5:
-                fail(f"amber 320px viewer controls outside viewport: {r}")
+                fail(f"editorial 320px viewer controls outside viewport: {r}")
         ctx.close()
 
-    # 5. 默认主题不被琥珀样式影响
+    # 900 双列 / 899 单列：断点必须与设计一致
+    for width, want in ((900, "grid"), (899, "flex")):
+        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + "?theme=editorial", wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        got = page.evaluate("() => getComputedStyle(document.querySelector('.categories-list')).display")
+        if got != want:
+            fail(f"editorial {width}px categories display {got!r} != {want!r}")
+        ctx.close()
+
+    # 5. 默认主题不被铅字样式影响
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
@@ -415,10 +455,10 @@ def theme_checks(browser) -> None:
     dismiss_version_modal(page)
     if page.evaluate("() => document.body.dataset.siteTheme") != "default":
         fail("default: data-site-theme not applied")
-    if page.evaluate("() => document.body.className.split(/\\s+/).some(c => c === 'amber-theme' || c === 'christmas-theme')"):
+    if page.evaluate("() => document.body.className.split(/\\s+/).some(c => c === 'editorial-theme' || c === 'christmas-theme')"):
         fail("default: theme class leaked")
-    if "radial-gradient" in page.evaluate("() => getComputedStyle(document.body).backgroundImage"):
-        fail("default: amber background leaked")
+    if page.evaluate("() => getComputedStyle(document.body).backgroundImage") != "none":
+        fail("default: editorial background leaked")
     ctx.close()
 
 
@@ -1702,7 +1742,7 @@ def main() -> int:
             fail("mass guard: dismissed confirm must not start playback")
         ctx.close()
 
-        # 琥珀主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
+        # 铅字主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
         theme_checks(browser)
 
         browser.close()

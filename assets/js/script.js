@@ -628,14 +628,14 @@ function isV2DeepLink() {
     } catch (e) { return false; }
 }
 
-// 站点主题：默认 / 琥珀 / 圣诞
-// 切换只改 body class；琥珀装饰全部由 CSS 完成，圣诞沿用原有雪花/装饰逻辑。
+// 站点主题：默认 / 铅字 / 圣诞
+// 切换只改 body class；铅字装饰全部由 CSS 完成，圣诞沿用原有雪花/装饰逻辑。
 function applySiteTheme(theme) {
-    const next = (theme === 'amber' || theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
-    const normalized = next === 'qinglan' ? 'amber' : next;
+    const next = (theme === 'editorial' || theme === 'amber' || theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
+    const normalized = (next === 'amber' || next === 'qinglan') ? 'editorial' : next;
     document.body.classList.toggle('christmas-theme', normalized === 'christmas');
-    document.body.classList.toggle('amber-theme', normalized === 'amber');
-    document.body.classList.remove('qinglan-theme'); // 旧版主题类，迁移到 amber
+    document.body.classList.toggle('editorial-theme', normalized === 'editorial');
+    document.body.classList.remove('amber-theme', 'qinglan-theme'); // 旧版主题类，迁移到 editorial
     document.body.dataset.siteTheme = normalized;
     if (normalized === 'christmas') {
         // 重复调用时不要叠加装饰或第二个雪花 interval
@@ -650,7 +650,7 @@ function applySiteTheme(theme) {
 }
 
 // 初始化主题设置
-// ?theme=amber|2 预览琥珀；?theme=qinglan 为兼容旧链接的别名。
+// ?theme=editorial|2 预览铅字；?theme=amber|qinglan 为兼容旧链接的别名。
 // ?theme=christmas|1 预览圣诞；?theme=default|0 关闭。
 // 无参数时沿用 HTML body 上的主题类（后台选择的结果）。
 function initTheme() {
@@ -658,10 +658,11 @@ function initTheme() {
     const themeParam = (urlParams.get('theme') || '').toLowerCase();
     let theme;
     if (themeParam === '1' || themeParam === 'christmas') theme = 'christmas';
-    else if (themeParam === '2' || themeParam === 'amber' || themeParam === 'qinglan') theme = 'amber';
+    else if (themeParam === '2' || themeParam === 'editorial' || themeParam === 'amber' || themeParam === 'qinglan') theme = 'editorial';
     else if (themeParam === '0' || themeParam === 'default' || themeParam === 'off') theme = 'default';
-    else if (document.body.classList.contains('amber-theme') ||
-             document.body.classList.contains('qinglan-theme')) theme = 'amber';
+    else if (document.body.classList.contains('editorial-theme') ||
+             document.body.classList.contains('amber-theme') ||
+             document.body.classList.contains('qinglan-theme')) theme = 'editorial';
     else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
     else theme = 'default';
     applySiteTheme(theme);

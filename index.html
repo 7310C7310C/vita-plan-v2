@@ -42,7 +42,7 @@
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="assets/css/style.css?v=20261205182030">
     <link rel="stylesheet" href="assets/css/v2-ui.css?v=26">
-    <link rel="stylesheet" href="assets/css/theme-amber.css?v=20261206150000">
+    <link rel="stylesheet" href="assets/css/theme-editorial.css?v=20261206170000">
     <style>
         #loadingOverlay {
             display: block;
@@ -67,8 +67,8 @@
 <body>
     <script>/* 首屏主题：URL 预览参数先落到 body，避免等 songs.json 后闪一下默认主题 */
     (function(){var q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();
-      var t=(q==='2'||q==='amber'||q==='qinglan')?'amber':((q==='1'||q==='christmas')?'christmas':((q==='0'||q==='default'||q==='off')?'default':''));
-      if(!t)return;var b=document.body;b.classList.toggle('amber-theme',t==='amber');b.classList.toggle('christmas-theme',t==='christmas');b.classList.remove('qinglan-theme');b.dataset.siteTheme=t;})();</script>
+      var t=(q==='2'||q==='editorial'||q==='amber'||q==='qinglan')?'editorial':((q==='1'||q==='christmas')?'christmas':((q==='0'||q==='default'||q==='off')?'default':''));
+      var b=document.body;if(!t){if(b.classList.contains('amber-theme')||b.classList.contains('qinglan-theme')){b.classList.remove('amber-theme','qinglan-theme');b.classList.add('editorial-theme');b.dataset.siteTheme='editorial';}return;}b.classList.toggle('editorial-theme',t==='editorial');b.classList.toggle('christmas-theme',t==='christmas');b.classList.remove('amber-theme','qinglan-theme');b.dataset.siteTheme=t;})();</script>
     <div class="toast-container" id="toastContainer"></div>
     <!-- 主界面 -->
     <div id="main-view" class="container">
@@ -344,7 +344,7 @@
     <script src="data/v2-scores.js?v=7"></script>
     <script src="assets/js/score-format.js?v=2"></script>
     <script src="assets/js/v2-ui.js?v=32"></script>
-    <script src="assets/js/script.js?v=20261206150000"></script>
+    <script src="assets/js/script.js?v=20261206170000"></script>
     <script src="assets/js/v2-cache.js?v=13"></script>
 </body>
 </html>
