@@ -157,81 +157,95 @@ def no_horizontal_overflow(page) -> int:
 
 
 def theme_checks(browser) -> None:
-    """暖纸主题：可切换、桌面双列新版式、手机单列、关键状态与默认/圣诞主题互斥。"""
-    # 1. 桌面暖纸首页
+    """杂志主题：可切换、桌面刊头/目录索引/双列曲目、手机单列、关键状态与默认/圣诞主题互斥。"""
+    # 1. 桌面杂志首页
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     errs: list[str] = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "?theme=warm", wait_until="load", timeout=60000)
+    page.goto(BASE + "?theme=magazine", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
-    if page.evaluate("() => document.body.dataset.siteTheme") != "warm":
-        fail("warm: data-site-theme not applied")
-    if not page.evaluate("() => document.body.classList.contains('warm-theme')"):
-        fail("warm: body class missing")
+    if page.evaluate("() => document.body.dataset.siteTheme") != "magazine":
+        fail("magazine: data-site-theme not applied")
+    if not page.evaluate("() => document.body.classList.contains('magazine-theme')"):
+        fail("magazine: body class missing")
     if page.evaluate("() => document.body.classList.contains('christmas-theme')"):
-        fail("warm: christmas class must be removed")
+        fail("magazine: christmas class must be removed")
     if page.evaluate("() => document.querySelectorAll('.christmas-decoration, .snowflake-container').length"):
-        fail("warm: christmas decorations must not be rendered")
+        fail("magazine: christmas decorations must not be rendered")
     # URL 主题必须覆盖已存在的 christmas body class（模拟已发布圣诞主题）
     override = page.evaluate("""() => {
         document.body.classList.add('christmas-theme');
         initTheme();
-        return {warm: document.body.classList.contains('warm-theme'),
+        return {magazine: document.body.classList.contains('magazine-theme'),
                 christmas: document.body.classList.contains('christmas-theme'),
                 deco: document.querySelectorAll('.christmas-decoration, .snowflake-container').length};
     }""")
-    if not override["warm"] or override["christmas"] or override["deco"]:
-        fail(f"warm: URL theme must clear an existing christmas class: {override}")
-    # 旧 ?theme=qinglan 链接应继续显示暖纸
+    if not override["magazine"] or override["christmas"] or override["deco"]:
+        fail(f"magazine: URL theme must clear an existing christmas class: {override}")
+    # 旧 ?theme=qinglan 链接应继续显示杂志
     alias = page.evaluate("""() => {
         history.replaceState(null, '', '?theme=qinglan');
         initTheme();
         return {theme: document.body.dataset.siteTheme,
-                warm: document.body.classList.contains('warm-theme'),
+                magazine: document.body.classList.contains('magazine-theme'),
                 qinglan: document.body.classList.contains('qinglan-theme')};
     }""")
-    if alias["theme"] != "warm" or not alias["warm"] or alias["qinglan"]:
-        fail(f"warm: legacy ?theme=qinglan alias failed: {alias}")
+    if alias["theme"] != "magazine" or not alias["magazine"] or alias["qinglan"]:
+        fail(f"magazine: legacy ?theme=qinglan alias failed: {alias}")
     alias2 = page.evaluate("""() => {
         history.replaceState(null, '', '?theme=amber');
         initTheme();
         return {theme: document.body.dataset.siteTheme,
-                warm: document.body.classList.contains('warm-theme'),
+                magazine: document.body.classList.contains('magazine-theme'),
                 amber: document.body.classList.contains('amber-theme')};
     }""")
-    if alias2["theme"] != "warm" or not alias2["warm"] or alias2["amber"]:
-        fail(f"warm: legacy ?theme=amber alias failed: {alias2}")
+    if alias2["theme"] != "magazine" or not alias2["magazine"] or alias2["amber"]:
+        fail(f"magazine: legacy ?theme=amber alias failed: {alias2}")
     alias3 = page.evaluate("""() => {
         history.replaceState(null, '', '?theme=editorial');
         initTheme();
         return {theme: document.body.dataset.siteTheme,
-                warm: document.body.classList.contains('warm-theme'),
+                magazine: document.body.classList.contains('magazine-theme'),
                 editorial: document.body.classList.contains('editorial-theme')};
     }""")
-    if alias3["theme"] != "warm" or not alias3["warm"] or alias3["editorial"]:
-        fail(f"warm: legacy ?theme=editorial alias failed: {alias3}")
+    if alias3["theme"] != "magazine" or not alias3["magazine"] or alias3["editorial"]:
+        fail(f"magazine: legacy ?theme=editorial alias failed: {alias3}")
     alias4 = page.evaluate("""() => {
         history.replaceState(null, '', '?theme=2');
         initTheme();
         return {theme: document.body.dataset.siteTheme,
+                magazine: document.body.classList.contains('magazine-theme')};
+    }""")
+    if alias4["theme"] != "magazine" or not alias4["magazine"]:
+        fail(f"magazine: ?theme=2 alias failed: {alias4}")
+    alias5 = page.evaluate("""() => {
+        history.replaceState(null, '', '?theme=warm');
+        initTheme();
+        return {theme: document.body.dataset.siteTheme,
+                magazine: document.body.classList.contains('magazine-theme'),
                 warm: document.body.classList.contains('warm-theme')};
     }""")
-    if alias4["theme"] != "warm" or not alias4["warm"]:
-        fail(f"warm: ?theme=2 alias failed: {alias4}")
+    if alias5["theme"] != "magazine" or not alias5["magazine"] or alias5["warm"]:
+        fail(f"magazine: legacy ?theme=warm alias failed: {alias5}")
     body_bg = page.evaluate("() => ({image: getComputedStyle(document.body).backgroundImage, color: getComputedStyle(document.body).backgroundColor})")
-    if "gradient" not in body_bg["image"] or body_bg["color"] != "rgb(245, 241, 232)":
-        fail(f"warm: body paper background missing: {body_bg}")
+    if body_bg["image"] != "none" or body_bg["color"] != "rgb(243, 238, 228)":
+        fail(f"magazine: body paper background missing: {body_bg}")
+    main_grid = page.evaluate("""() => {
+        const s = getComputedStyle(document.getElementById('main-view'));
+        return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length};
+    }""")
+    if main_grid["display"] != "grid" or main_grid["cols"] != 2:
+        fail(f"magazine desktop masthead/contents grid missing: {main_grid}")
     home_list = page.evaluate("""() => {
         const el = document.querySelector('.categories-list');
         const cards = document.querySelectorAll('#categoriesContainer .category-card');
         const s = getComputedStyle(el);
-        return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length,
-                count: cards.length};
+        return {display: s.display, dir: s.flexDirection, count: cards.length};
     }""")
-    if home_list["display"] != "grid" or home_list["cols"] != 2 or home_list["count"] < 10:
-        fail(f"warm desktop categories should use the new two-column design: {home_list}")
+    if home_list["display"] != "flex" or home_list["dir"] != "column" or home_list["count"] < 10:
+        fail(f"magazine desktop contents should be an index list: {home_list}")
     hero = page.evaluate("""() => {
         const el = document.getElementById('weeklyButton');
         return {bg: getComputedStyle(el).backgroundColor,
@@ -239,16 +253,16 @@ def theme_checks(browser) -> None:
                 radius: getComputedStyle(el).borderRadius,
                 title: getComputedStyle(el.querySelector('h2')).color};
     }""")
-    if "linear-gradient" not in hero["image"] or hero["radius"] != "22px":
-        fail(f"warm weekly card should be a light paper gradient card: {hero}")
+    if "linear-gradient" not in hero["image"] or hero["radius"] != "0px" or hero["title"] != "rgb(243, 238, 228)":
+        fail(f"magazine weekly cover should be a plum feature panel: {hero}")
     if no_horizontal_overflow(page):
-        fail(f"warm desktop home horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine desktop home horizontal overflow: {no_horizontal_overflow(page)}")
 
     # 历史面板
     page.click("#historyButton")
     page.wait_for_timeout(450)
     if not page.locator("#historyPanel").evaluate("e => e.classList.contains('show')"):
-        fail("warm: history panel did not open")
+        fail("magazine: history panel did not open")
     page.click("#historyPanelClose")
     page.wait_for_timeout(250)
 
@@ -257,17 +271,35 @@ def theme_checks(browser) -> None:
     page.wait_for_selector("#searchResults.show", timeout=8000)
     page.wait_for_timeout(350)
     if page.locator("#searchResultsList .song-item").count() < 1:
-        fail("warm: search produced no results for 主")
+        fail("magazine: search produced no results for 主")
+    search_panel = page.evaluate("""() => {
+        const el = document.getElementById('searchResults');
+        const r = el.getBoundingClientRect();
+        return {grid: getComputedStyle(el).gridColumn, left: r.left, right: r.right,
+                titleAlign: getComputedStyle(document.querySelector('.search-results-title')).textAlign};
+    }""")
+    if search_panel["grid"] != "1 / -1" or search_panel["titleAlign"] != "left":
+        fail(f"magazine search results must span the full editorial grid: {search_panel}")
     if no_horizontal_overflow(page):
-        fail(f"warm search horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine search horizontal overflow: {no_horizontal_overflow(page)}")
+    page.fill("#searchInput", "zzzz")
+    page.wait_for_timeout(450)
+    empty = page.evaluate("""() => {
+        const e = document.querySelector('#searchResultsList > .no-results');
+        if (!e) return null;
+        const s = getComputedStyle(e);
+        return {grid: s.gridColumn, align: s.textAlign, text: e.textContent};
+    }""")
+    if not empty or empty["grid"] != "1 / -1" or empty["align"] != "center":
+        fail(f"magazine empty search state must span the editorial grid: {empty}")
     page.fill("#searchInput", "")
     page.wait_for_timeout(250)
 
     # 分类页单列 + SPA 导航保留主题
     page.locator("#categoriesContainer .category-card").first.click()
     page.wait_for_timeout(650)
-    if page.evaluate("() => document.body.dataset.siteTheme") != "warm":
-        fail("warm: theme lost after category navigation")
+    if page.evaluate("() => document.body.dataset.siteTheme") != "magazine":
+        fail("magazine: theme lost after category navigation")
     cat_list = page.evaluate("""() => {
         const el = document.querySelector('#category-view .songs-list');
         const s = getComputedStyle(el);
@@ -275,9 +307,9 @@ def theme_checks(browser) -> None:
                 songs: el.querySelectorAll('.song-item').length};
     }""")
     if cat_list["display"] != "grid" or cat_list["cols"] != 2 or cat_list["songs"] < 1:
-        fail(f"warm desktop songs should use the new two-column design: {cat_list}")
+        fail(f"magazine desktop songs should use the new two-column design: {cat_list}")
     if no_horizontal_overflow(page):
-        fail(f"warm category horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine category horizontal overflow: {no_horizontal_overflow(page)}")
     page.click("#backButton")
     page.wait_for_timeout(450)
 
@@ -291,20 +323,20 @@ def theme_checks(browser) -> None:
                 songs: el.querySelectorAll('.song-item').length};
     }""")
     if week_list["display"] != "grid" or week_list["cols"] != 2 or week_list["songs"] != 7:
-        fail(f"warm weekly list unexpected: {week_list}")
+        fail(f"magazine weekly list unexpected: {week_list}")
     if no_horizontal_overflow(page):
-        fail(f"warm weekly horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine weekly horizontal overflow: {no_horizontal_overflow(page)}")
     if errs:
-        fail("warm home page errors: " + " | ".join(errs[:3]))
+        fail("magazine home page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
-    # 2. 手机暖纸首页：单列、无横向溢出
+    # 2. 手机杂志首页：单列、无横向溢出
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
                               service_workers="block")
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "?theme=warm", wait_until="load", timeout=60000)
+    page.goto(BASE + "?theme=magazine", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
     layout = page.evaluate("""() => {
@@ -314,13 +346,13 @@ def theme_checks(browser) -> None:
                 heroLeft: hero.left, heroRight: hero.right, vw: innerWidth};
     }""")
     if layout["display"] != "flex" or layout["dir"] != "column":
-        fail(f"warm mobile categories should be a single column: {layout}")
+        fail(f"magazine mobile categories should be a single column: {layout}")
     if layout["heroLeft"] < 0 or layout["heroRight"] > layout["vw"] + 0.5:
-        fail(f"warm mobile weekly hero outside viewport: {layout}")
+        fail(f"magazine mobile weekly hero outside viewport: {layout}")
     if no_horizontal_overflow(page):
-        fail(f"warm mobile horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine mobile horizontal overflow: {no_horizontal_overflow(page)}")
     if errs:
-        fail("warm mobile page errors: " + " | ".join(errs[:3]))
+        fail("magazine mobile page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
     # 3. 手机图片谱：查看器控件必须在视口内
@@ -329,7 +361,7 @@ def theme_checks(browser) -> None:
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(str(e)))
-    page.goto(BASE + "jt/001?theme=warm", wait_until="load", timeout=60000)
+    page.goto(BASE + "jt/001?theme=magazine", wait_until="load", timeout=60000)
     page.wait_for_function(
         "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
         timeout=30000,
@@ -341,12 +373,12 @@ def theme_checks(browser) -> None:
                 viewerBg: getComputedStyle(document.getElementById('viewer-view')).backgroundImage};
     }""")
     if controls["left"] < -0.5 or controls["right"] > controls["vw"] + 0.5:
-        fail(f"warm mobile viewer controls outside viewport: {controls}")
+        fail(f"magazine mobile viewer controls outside viewport: {controls}")
     viewer_bg = page.evaluate("() => ({image: getComputedStyle(document.getElementById('viewer-view')).backgroundImage, color: getComputedStyle(document.getElementById('viewer-view')).backgroundColor})")
     if "radial-gradient" not in viewer_bg["image"]:
-        fail(f"warm viewer should be deep brown: {viewer_bg}")
+        fail(f"magazine viewer should be dark plum: {viewer_bg}")
     if no_horizontal_overflow(page):
-        fail(f"warm mobile viewer horizontal overflow: {no_horizontal_overflow(page)}")
+        fail(f"magazine mobile viewer horizontal overflow: {no_horizontal_overflow(page)}")
     # 涂改模式：手机上隐藏不可用的翻页/版本控件，涂改工具必须完整落在视口内
     page.click("#doodleEnterBtn")
     page.wait_for_timeout(400)
@@ -359,24 +391,24 @@ def theme_checks(browser) -> None:
                 prevVisible: getComputedStyle(document.getElementById('prev-song')).display !== 'none'};
     }""")
     if not doodle["active"] or not doodle["saveVisible"]:
-        fail(f"warm doodle mode not active: {doodle}")
+        fail(f"magazine doodle mode not active: {doodle}")
     if doodle["fitVisible"] or doodle["prevVisible"]:
-        fail(f"warm doodle mode should hide page/version controls on mobile: {doodle}")
+        fail(f"magazine doodle mode should hide page/version controls on mobile: {doodle}")
     if doodle["left"] < -0.5 or doodle["right"] > doodle["vw"] + 0.5:
-        fail(f"warm doodle controls outside viewport: {doodle}")
+        fail(f"magazine doodle controls outside viewport: {doodle}")
     page.click("#doodleExitBtn")
     page.wait_for_timeout(250)
     if page.evaluate("() => document.body.classList.contains('doodle-active')"):
-        fail("warm: doodle-active class must be removed after saving")
+        fail("magazine: doodle-active class must be removed after saving")
     if errs:
-        fail("warm viewer page errors: " + " | ".join(errs[:3]))
+        fail("magazine viewer page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
     # 3b. 首屏主题：即使 songs.json 未返回，URL 主题也应已落到 body（避免闪默认主题）
-    for q, want in (("?theme=warm", "warm"), ("?theme=2", "warm"),
-                    ("?theme=serene", "warm"), ("?theme=editorial", "warm"),
-                    ("?theme=amber", "warm"), ("?theme=qinglan", "warm"),
-                    ("?theme=1", "christmas")):
+    for q, want in (("?theme=magazine", "magazine"), ("?theme=2", "magazine"),
+                    ("?theme=warm", "magazine"), ("?theme=serene", "magazine"),
+                    ("?theme=editorial", "magazine"), ("?theme=amber", "magazine"),
+                    ("?theme=qinglan", "magazine"), ("?theme=1", "christmas")):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
         page = ctx.new_page()
         page.route("**/data/songs.json*", lambda route: route.abort())
@@ -386,7 +418,7 @@ def theme_checks(browser) -> None:
             fail(f"first-paint theme {q}: body data-site-theme {got!r} != {want!r}")
         ctx.close()
 
-    # 4. 圣诞主题仍可用，且与暖纸互斥
+    # 4. 圣诞主题仍可用，且与杂志互斥
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
@@ -394,8 +426,8 @@ def theme_checks(browser) -> None:
     dismiss_version_modal(page)
     if page.evaluate("() => document.body.dataset.siteTheme") != "christmas":
         fail("christmas: data-site-theme not applied")
-    if page.evaluate("() => document.body.classList.contains('warm-theme')"):
-        fail("christmas: warm class must be absent")
+    if page.evaluate("() => document.body.classList.contains('magazine-theme')"):
+        fail("christmas: magazine class must be absent")
     if page.locator(".snowflake-container").count() != 1:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
@@ -414,7 +446,7 @@ def theme_checks(browser) -> None:
         ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
                                   has_touch=True, service_workers="block")
         page = ctx.new_page()
-        page.goto(BASE + "?theme=warm", wait_until="load", timeout=60000)
+        page.goto(BASE + "?theme=magazine", wait_until="load", timeout=60000)
         wait_app(page)
         dismiss_version_modal(page)
         layout = page.evaluate("""() => {
@@ -424,9 +456,9 @@ def theme_checks(browser) -> None:
                     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
         }""")
         if layout["display"] != "flex" or layout["dir"] != "column" or layout["overflow"] != 0:
-            fail(f"warm {width}px home layout unexpected: {layout}")
+            fail(f"magazine {width}px home layout unexpected: {layout}")
         if width == 320:
-            page.goto(BASE + "jt/001?theme=warm", wait_until="load", timeout=60000)
+            page.goto(BASE + "jt/001?theme=magazine", wait_until="load", timeout=60000)
             page.wait_for_function(
                 "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
                 timeout=30000,
@@ -437,18 +469,31 @@ def theme_checks(browser) -> None:
                 return {left: r.left, right: r.right, vw: innerWidth};
             }""")
             if r["left"] < -0.5 or r["right"] > r["vw"] + 0.5:
-                fail(f"warm 320px viewer controls outside viewport: {r}")
+                fail(f"magazine 320px viewer controls outside viewport: {r}")
         ctx.close()
 
-    # 新版式断点：900 起双列，899 及以下回退单列
+    # 版面断点：1024 起刊头/目录双栏，1023 及以下单栏；900 起曲目双列，899 回单列
+    for width, want_display in ((1024, "grid"), (1023, "block")):
+        ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + "?theme=magazine", wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        got = page.evaluate("() => { const s = getComputedStyle(document.getElementById('main-view')); return {display: s.display, cols: s.gridTemplateColumns.split(' ').filter(Boolean).length}; }")
+        if got["display"] != want_display:
+            fail(f"magazine {width}px main view should be {want_display}: {got}")
+        if width == 1024 and got["cols"] != 2:
+            fail(f"magazine 1024px main view should be two columns: {got}")
+        ctx.close()
+
     for width, want_display in ((900, "grid"), (899, "flex")):
         ctx = browser.new_context(viewport={"width": width, "height": 900}, service_workers="block")
         page = ctx.new_page()
-        page.goto(BASE + "?theme=warm", wait_until="load", timeout=60000)
+        page.goto(BASE + "?theme=magazine", wait_until="load", timeout=60000)
         wait_app(page)
         dismiss_version_modal(page)
         got = page.evaluate("""() => {
-            const sels = ['.categories-list', '#category-view .songs-list', '#weekly-view .songs-list'];
+            const sels = ['#category-view .songs-list', '#weekly-view .songs-list'];
             return sels.map(sel => {
                 const s = getComputedStyle(document.querySelector(sel));
                 return {sel, display: s.display, dir: s.flexDirection,
@@ -457,20 +502,17 @@ def theme_checks(browser) -> None:
         }""")
         for item in got:
             if item["display"] != want_display:
-                fail(f"warm {width}px {item['sel']} should be {want_display}: {got}")
-            if width == 900:
-                if item["sel"] == ".categories-list" and len(item["template"].split()) != 2:
-                    fail(f"warm 900px {item['sel']} should be two columns: {got}")
-                if item["sel"] != ".categories-list" and "repeat(2" not in item["template"]:
-                    fail(f"warm 900px {item['sel']} should use two columns: {got}")
+                fail(f"magazine {width}px {item['sel']} should be {want_display}: {got}")
+            if width == 900 and "repeat(2" not in item["template"]:
+                fail(f"magazine 900px {item['sel']} should be two columns: {got}")
             if width == 899 and item["dir"] != "column":
-                fail(f"warm 899px {item['sel']} should remain single column: {got}")
+                fail(f"magazine 899px {item['sel']} should remain single column: {got}")
         ctx.close()
 
     # 4b. 标注工具红底 active 必须是浅色字，避免 navy 继承导致低对比
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
-    page.goto(BASE + "jt/017?theme=warm", wait_until="load", timeout=60000)
+    page.goto(BASE + "jt/017?theme=magazine", wait_until="load", timeout=60000)
     wait_score_ready(page)
     page.click("#v2AnnotBarBtn")
     page.wait_for_timeout(250)
@@ -481,12 +523,12 @@ def theme_checks(browser) -> None:
         const s = getComputedStyle(e);
         return {cls: e.className, color: s.color, bg: s.backgroundColor};
     }""")
-    rgb = [int(x) for x in eraser["color"].replace("rgba(", "").replace("rgb(", "").split(",")[:3]]
+    rgb = [int(x) for x in eraser["color"].replace("rgba(", "").replace("rgb(", "").replace(")", "").split(",")[:3]]
     if " on" not in " " + eraser["cls"] or min(rgb) < 200:
-        fail(f"warm annot eraser active must be light text: {eraser}")
+        fail(f"magazine annot eraser active must be light text: {eraser}")
     ctx.close()
 
-    # 5. 默认主题不被暖纸样式影响
+    # 5. 默认主题不被杂志样式影响
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
@@ -494,10 +536,10 @@ def theme_checks(browser) -> None:
     dismiss_version_modal(page)
     if page.evaluate("() => document.body.dataset.siteTheme") != "default":
         fail("default: data-site-theme not applied")
-    if page.evaluate("() => document.body.className.split(/\\s+/).some(c => c === 'warm-theme' || c === 'christmas-theme')"):
+    if page.evaluate("() => document.body.className.split(/\\s+/).some(c => c === 'magazine-theme' || c === 'christmas-theme')"):
         fail("default: theme class leaked")
     if page.evaluate("() => getComputedStyle(document.body).backgroundImage") != "none":
-        fail("default: warm background leaked")
+        fail("default: magazine background leaked")
     ctx.close()
 
 
@@ -1781,7 +1823,7 @@ def main() -> int:
             fail("mass guard: dismissed confirm must not start playback")
         ctx.close()
 
-        # 暖纸主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
+        # 杂志主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
         theme_checks(browser)
 
         browser.close()
