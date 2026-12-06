@@ -847,25 +847,27 @@ def main() -> int:
             return {bg: body.backgroundColor, cls: document.body.className,
                     radius: card ? getComputedStyle(card).borderRadius : ''};
         }""")
-        check(admin_style["bg"] == "rgb(246, 247, 246)" and "editorial-theme" in admin_style["cls"] and
-              admin_style["radius"] == "0px",
-              f"admin must use the editorial skin: {admin_style}")
+        check(admin_style["bg"] == "rgb(243, 245, 246)" and "serene-theme" in admin_style["cls"] and
+              admin_style["radius"] == "12px",
+              f"admin must use the serene skin: {admin_style}")
         theme_cases = page2.evaluate(
             """() => {
                 const cases = [
-                    ['<html><body><main></main></body></html>', 'editorial'],
-                    ['<html><body class="christmas-theme"><main></main></body></html>', 'editorial'],
-                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'editorial'],
-                    ['<html><body class="x editorial-theme y"><main></main></body></html>', 'christmas'],
-                    ['<html><body class="editorial-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="editorial-theme-x"><main></main></body></html>', 'default'],
+                    ['<html><body><main></main></body></html>', 'serene'],
+                    ['<html><body class="christmas-theme"><main></main></body></html>', 'serene'],
+                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'serene'],
+                    ['<html><body class="x serene-theme y"><main></main></body></html>', 'christmas'],
+                    ['<html><body class="serene-theme"><main></main></body></html>', 'default'],
+                    ['<html><body class="serene-theme-x"><main></main></body></html>', 'default'],
                     ['<html><body class=christmas-theme><main></main></body></html>', 'default'],
-                    ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'editorial'],
+                    ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'serene'],
                     ['<html><body class="qinglan-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="qinglan-theme"><main></main></body></html>', 'editorial'],
+                    ['<html><body class="qinglan-theme"><main></main></body></html>', 'serene'],
                     ['<html><body class="qinglan-theme-x"><main></main></body></html>', 'default'],
                     ['<html><body class="amber-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="amber-theme"><main></main></body></html>', 'editorial'],
+                    ['<html><body class="amber-theme"><main></main></body></html>', 'serene'],
+                    ['<html><body class="editorial-theme"><main></main></body></html>', 'default'],
+                    ['<html><body class="editorial-theme"><main></main></body></html>', 'serene'],
                 ];
                 return cases.map(([html, theme]) => {
                     const out = setThemeInHtml(html, theme);
@@ -874,21 +876,21 @@ def main() -> int:
             }"""
         )
         for case in theme_cases:
-            check(case["back"] in ("editorial", "christmas", "default"),
+            check(case["back"] in ("serene", "christmas", "default"),
                   f"themeFromHtml returned invalid theme: {case}")
         check([c["back"] for c in theme_cases] ==
-              ["editorial", "editorial", "editorial", "christmas", "default", "default", "default", "editorial",
-               "default", "editorial", "default", "default", "editorial"],
+              ["serene", "serene", "serene", "christmas", "default", "default", "default", "serene",
+               "default", "serene", "default", "default", "serene", "default", "serene"],
               f"setThemeInHtml/themeFromHtml round-trip failed: {theme_cases}")
-        check("foo bar editorial-theme" in theme_cases[2]["out"],
+        check("foo bar serene-theme" in theme_cases[2]["out"],
               f"setThemeInHtml must preserve other body classes: {theme_cases[2]}")
         check("<body>" in theme_cases[4]["out"],
               f"default theme should remove theme class: {theme_cases[4]}")
-        check("editorial-theme-x" in theme_cases[5]["out"],
+        check("serene-theme-x" in theme_cases[5]["out"],
               f"substring class must not be partially removed: {theme_cases[5]}")
-        check('data-x="1"' in theme_cases[7]["out"] and "foo bar editorial-theme" in theme_cases[7]["out"],
+        check('data-x="1"' in theme_cases[7]["out"] and "foo bar serene-theme" in theme_cases[7]["out"],
               f"other body attrs/classes must be preserved: {theme_cases[7]}")
-        check("qinglan-theme-x" in theme_cases[10]["out"] and "editorial-theme" not in theme_cases[8]["out"],
+        check("qinglan-theme-x" in theme_cases[10]["out"] and "serene-theme" not in theme_cases[8]["out"],
               f"legacy qinglan classes must be migrated/cleared only as whole tokens: {theme_cases}")
 
         page2.evaluate(
@@ -911,13 +913,13 @@ def main() -> int:
         page2.wait_for_selector("#themeSelect", state="visible", timeout=10000)
         check(page2.input_value("#themeSelect") == "christmas",
               "admin theme select must reflect the current Christmas theme")
-        page2.select_option("#themeSelect", "editorial")
+        page2.select_option("#themeSelect", "serene")
         page2.wait_for_timeout(250)
         changed = page2.evaluate(
             "() => ({theme: appState.siteTheme, pending: appState.pendingChanges.map(c => c.description)})"
         )
-        check(changed["theme"] == "editorial", f"admin theme select did not update state: {changed}")
-        check(any("铅字" in d for d in changed["pending"]),
+        check(changed["theme"] == "serene", f"admin theme select did not update state: {changed}")
+        check(any("静谧蓝" in d for d in changed["pending"]),
               f"admin theme change missing pending record: {changed}")
         page2.select_option("#themeSelect", "christmas")
         page2.wait_for_timeout(250)
@@ -937,7 +939,7 @@ def main() -> int:
             appState.pendingImageOps = [];
             renderSettings();
         }""")
-        page2.select_option("#themeSelect", "editorial")
+        page2.select_option("#themeSelect", "serene")
         page2.wait_for_timeout(150)
         page2.select_option("#themeSelect", "default")
         page2.wait_for_timeout(150)
@@ -945,8 +947,8 @@ def main() -> int:
         check(legacy["theme"] == "default" and legacy["pending"] == [],
               f"legacy settings:christmas must be cleared on net-zero: {legacy}")
 
-        # 旧草稿 siteTheme=amber/qinglan 打开设置时应显示/归一为 editorial
-        for old_theme in ("amber", "qinglan"):
+        # 旧草稿 siteTheme=amber/qinglan 打开设置时应显示/归一为 serene
+        for old_theme in ("editorial", "amber", "qinglan"):
             page2.evaluate("""(t) => {
                 appState.originalIndexHtml = '<html><body></body></html>';
                 appState.workingIndexHtml = appState.originalIndexHtml;
@@ -956,9 +958,9 @@ def main() -> int:
                 renderSettings();
             }""", old_theme)
             page2.wait_for_timeout(120)
-            check(page2.input_value("#themeSelect") == "editorial",
-                  f"legacy siteTheme {old_theme} must display editorial: {page2.input_value('#themeSelect')}")
-        # 旧 published amber/qinglan class 必须形成可发布的迁移 diff（即使 siteTheme 显示 editorial）
+            check(page2.input_value("#themeSelect") == "serene",
+                  f"legacy siteTheme {old_theme} must display serene: {page2.input_value('#themeSelect')}")
+        # 旧 published amber/qinglan class 必须形成可发布的迁移 diff（即使 siteTheme 显示 serene）
         legacy_diff = page2.evaluate("""() => {
             const base = {weeklySongs: {updateDate: 'x', songs: []}, categories: {}};
             appState.originalIndexHtml = '<html><body class="amber-theme"></body></html>';
@@ -967,8 +969,8 @@ def main() -> int:
             appState.workingSongsData = JSON.parse(JSON.stringify(base));
             appState.originalScriptJs = 'x';
             appState.workingScriptJs = 'x';
-            appState.siteTheme = 'editorial';
-            appState.pendingChanges = [{type: 'settings', description: '迁移旧主题类到铅字主题',
+            appState.siteTheme = 'serene';
+            appState.pendingChanges = [{type: 'settings', description: '迁移旧主题类到静谧蓝主题',
                                         _dedupKey: 'settings:theme', time: 1}];
             appState.pendingImageOps = [];
             return {legacy: legacyThemeClass(appState.originalIndexHtml), diff: hasWorkingDiff()};

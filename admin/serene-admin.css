@@ -1,0 +1,175 @@
+/* Serene admin skin — navy / porcelain / champagne gold, matching theme-serene.
+   Applied only when <body class="serene-theme">. */
+body.serene-theme {
+    --primary: #13233a;
+    --primary-light: #1d3550;
+    --primary-dark: #0b1523;
+    --bg: #f3f5f6;
+    --bg-card: #ffffff;
+    --bg-card-hover: #eef2f4;
+    --text: #13233a;
+    --text-light: #5f7182;
+    --border: #dfe4e8;
+    --danger: #a6514c;
+    --danger-light: #f4e4e2;
+    --success: #1f4e79;
+    --success-light: #e6ecf2;
+    --warning: #b08a55;
+    --warning-light: #f0e6d5;
+    --info: #1f4e79;
+    --info-light: #e6ecf2;
+    --shadow: 0 3px 14px rgba(19, 35, 58, 0.06);
+    --shadow-lg: 0 12px 34px rgba(19, 35, 58, 0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --sn-gold-deep: #8f6a3d;
+    --display: "Noto Serif SC", "Noto Serif TC", "Noto Serif CJK SC",
+        "Noto Serif CJK TC", "Songti SC", "Songti TC", "STSong", "SimSun", Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+}
+
+body.serene-theme .topbar {
+    background: linear-gradient(120deg, #13233a, #1d3550);
+    color: #f7f4ec;
+    border-bottom: 1px solid rgba(216, 185, 133, 0.35);
+    box-shadow: 0 2px 10px rgba(19, 35, 58, 0.12);
+}
+
+body.serene-theme .topbar-title,
+body.serene-theme .login-title,
+body.serene-theme .subview-title,
+body.serene-theme .dash-card-title,
+body.serene-theme .setting-item-label {
+    font-family: var(--display);
+    letter-spacing: 0.04em;
+}
+
+body.serene-theme .topbar-btn {
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+body.serene-theme .topbar-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(216, 185, 133, 0.45);
+}
+
+body.serene-theme .dash-card,
+body.serene-theme .dash-pending,
+body.serene-theme .setting-item,
+body.serene-theme .cat-item,
+body.serene-theme .song-item,
+body.serene-theme .login-container,
+body.serene-theme .modal-box {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    box-shadow: var(--shadow);
+}
+
+body.serene-theme .dash-card:hover,
+body.serene-theme .cat-item:hover {
+    border-color: rgba(19, 35, 58, 0.24);
+    box-shadow: var(--shadow-lg);
+}
+
+body.serene-theme .dash-card-action {
+    color: var(--sn-gold-deep, #8f6a3d);
+}
+
+body.serene-theme .publish-btn,
+body.serene-theme .login-btn,
+body.serene-theme .add-btn {
+    border-radius: var(--radius-sm);
+    background: var(--primary);
+    color: #f7f4ec;
+    box-shadow: 0 8px 18px rgba(19, 35, 58, 0.16);
+}
+
+body.serene-theme .publish-btn:hover,
+body.serene-theme .login-btn:hover,
+body.serene-theme .add-btn:hover {
+    background: var(--primary-light);
+}
+
+body.serene-theme .small-btn,
+body.serene-theme .back-btn {
+    border-radius: var(--radius-sm);
+}
+
+body.serene-theme .login-container {
+    border-radius: 16px;
+    border-color: rgba(19, 35, 58, 0.14);
+    box-shadow: var(--shadow-lg);
+}
+
+body.serene-theme .login-input,
+body.serene-theme .form-input,
+body.serene-theme .form-select,
+body.serene-theme .form-input-inline,
+body.serene-theme select,
+body.serene-theme textarea,
+body.serene-theme input[type="text"],
+body.serene-theme input[type="password"],
+body.serene-theme input[type="date"] {
+    border-color: var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    color: var(--text);
+}
+
+body.serene-theme .login-input:focus,
+body.serene-theme .form-input:focus,
+body.serene-theme .form-select:focus,
+body.serene-theme .form-input-inline:focus,
+body.serene-theme select:focus,
+body.serene-theme textarea:focus {
+    border-color: rgba(176, 138, 85, 0.65);
+    box-shadow: 0 0 0 3px rgba(176, 138, 85, 0.12);
+}
+
+body.serene-theme .modal-box {
+    border-radius: 14px;
+    border-color: rgba(19, 35, 58, 0.14);
+    box-shadow: var(--shadow-lg);
+}
+
+body.serene-theme .toast-message {
+    border-radius: 999px;
+    background: var(--primary);
+    color: #f7f4ec;
+    box-shadow: 0 10px 26px rgba(19, 35, 58, 0.22);
+}
+
+body.serene-theme .setting-item-desc,
+body.serene-theme .dash-card-info,
+body.serene-theme .subview-info {
+    color: var(--text-light);
+}
+
+body.serene-theme .dash-pending-count {
+    background: var(--warning);
+    color: var(--primary);
+}
+
+body.serene-theme .song-selector-song .replace-mode-btn {
+    background: var(--warning);
+    color: var(--primary);
+}
+
+@media (max-width: 480px) {
+    body.serene-theme .setting-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    body.serene-theme .setting-item .form-select {
+        width: 100% !important;
+    }
+}
