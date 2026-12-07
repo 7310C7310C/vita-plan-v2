@@ -432,6 +432,35 @@ const recentTab = document.getElementById('recentTab');
 const favoritesTab = document.getElementById('favoritesTab');
 const recentPanel = document.getElementById('recentPanel');
 const favoritesPanel = document.getElementById('favoritesPanel');
+let historyPanelBaseState = null;
+
+function openHistoryPanel() {
+    if (historyPanel.classList.contains('show')) return;
+    historyPanelBaseState = history.state;
+    const base = Object.assign({}, history.state || {});
+    history.pushState(Object.assign(base, {
+        v2: true,
+        view: 'history',
+        vpHistoryPanel: true,
+        depth: (typeof base.depth === 'number' ? base.depth : 0) + 1
+    }), '', location.href);
+    historyPanel.classList.add('show');
+    renderRecentlyViewed();
+    renderFavorites();
+}
+
+function closeHistoryPanel(goBack) {
+    const panelState = !!(history.state && history.state.vpHistoryPanel);
+    historyPanel.classList.remove('show');
+    if (goBack && panelState) history.back();
+}
+
+function releaseHistoryPanelState() {
+    if (history.state && history.state.vpHistoryPanel) {
+        try { history.replaceState(historyPanelBaseState, '', location.href); } catch (e) {}
+    }
+}
+
 const prevSongButton = document.getElementById('prev-song');
 const nextSongButton = document.getElementById('next-song');
 
@@ -2052,6 +2081,10 @@ function setupEventListeners() {
 
     // 浏览器后退/前进：一律按当前网址还原视图，不再 pushState(document.URL)
     window.addEventListener('popstate', function () {
+        if (historyPanel.classList.contains('show') &&
+            !(history.state && history.state.vpHistoryPanel)) {
+            historyPanel.classList.remove('show');
+        }
         v2BackLanded();
     });
 
@@ -2206,14 +2239,11 @@ function setupEventListeners() {
     
     // 历史面板相关事件
     historyButton.addEventListener('click', () => {
-        historyPanel.classList.add('show');
-        // 刷新数据
-        renderRecentlyViewed();
-        renderFavorites();
+        openHistoryPanel();
     });
     
     historyPanelClose.addEventListener('click', () => {
-        historyPanel.classList.remove('show');
+        closeHistoryPanel(true);
     });
     
     // 点击面板外部关闭面板
@@ -2221,7 +2251,7 @@ function setupEventListeners() {
         if (historyPanel.classList.contains('show') && 
             !historyPanel.contains(e.target) && 
             !historyButton.contains(e.target)) {
-            historyPanel.classList.remove('show');
+            closeHistoryPanel(true);
         }
     });
     
@@ -2441,6 +2471,7 @@ function renderRecentlyViewed() {
             const song = category.songs[item.id];
             if (!song) return;
             currentState.openedFrom = 'history';
+            releaseHistoryPanelState();
             showSong(item.category, {...song, id: item.id});
             historyPanel.classList.remove('show');
         });
@@ -2471,6 +2502,7 @@ function renderFavorites() {
             const song = category.songs[item.id];
             if (!song) return;
             currentState.openedFrom = 'history';
+            releaseHistoryPanelState();
             showSong(item.category, {...song, id: item.id});
             historyPanel.classList.remove('show');
         });

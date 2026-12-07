@@ -342,7 +342,7 @@ const github = {
 // ==================== 站点主题 ====================
 const SITE_THEME_LABELS = {
     default: '默认主题',
-    s12: 's12 主题',
+    s12: '圆笺主题',
     christmas: '圣诞主题'
 };
 
@@ -3049,11 +3049,11 @@ function renderSettings() {
         <div class="setting-item">
             <div class="setting-item-left">
                 <div class="setting-item-label">🎨 站点主题</div>
-                <div class="setting-item-desc">切换全站外观；发布后生效。s12 为原版米色/棕色的胶囊列表方案；圣诞主题含雪花与圣诞树装饰。</div>
+                <div class="setting-item-desc">切换全站外观；发布后生效。圆笺为原版米色/棕色的胶囊列表方案；圣诞主题含雪花与圣诞树装饰。</div>
             </div>
             <select class="form-select" id="themeSelect" aria-label="站点主题" style="width:172px;flex:0 0 auto;">
                 <option value="default" ${appState.siteTheme === 'default' ? 'selected' : ''}>默认主题</option>
-                <option value="s12" ${appState.siteTheme === 's12' ? 'selected' : ''}>s12 主题</option>
+                <option value="s12" ${appState.siteTheme === 's12' ? 'selected' : ''}>圆笺主题</option>
                 <option value="christmas" ${appState.siteTheme === 'christmas' ? 'selected' : ''}>圣诞主题</option>
             </select>
         </div>

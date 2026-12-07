@@ -1,5 +1,5 @@
 /* ==========================================================================
-   s12 theme / original palette
+   s12 / 圆笺 theme · original palette
    Loaded only for ?theme=s12 or when published via admin.
    No new copy: only existing DOM text is restyled.
    ========================================================================== */
@@ -37,9 +37,10 @@ body.scheme-s12 .back-button { border: 1px solid #d4c8b8; border-radius: 999px; 
 body.scheme-s12 #category-view .songs-list,
 body.scheme-s12 #weekly-view .songs-list,
 body.scheme-s12 #searchResultsList { display: flex; flex-direction: column; gap: 8px; padding: 0; }
-body.scheme-s12 .song-item { margin: 0; padding: 14px 22px; border: 1px solid #d4c8b8; border-radius: 999px; background: #faf6ef; }
-body.scheme-s12 .song-item:hover { background: #e8dfd3; }
-body.scheme-s12 .song-number { color: #8c6a4d; }
+body.scheme-s12 .song-item { margin: 0; padding: 14px 22px; border: 1px solid #d4c8b8; border-radius: 999px; background: #e8dfd3; }
+body.scheme-s12 .song-item:hover { background: #d9cdbc; }
+body.scheme-s12 .song-number { color: #6b4f3b; }
+body.scheme-s12 .song-category { border-radius: 999px; }
 body.scheme-s12 .song-title { color: #5a4a3a; }
 
 /* ---------- shared small-screen collapse --------------------------------- */

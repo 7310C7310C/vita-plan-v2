@@ -924,7 +924,7 @@ def main() -> int:
             "() => ({theme: appState.siteTheme, pending: appState.pendingChanges.map(c => c.description)})"
         )
         check(changed["theme"] == "s12", f"admin theme select did not update state: {changed}")
-        check(any("s12" in d for d in changed["pending"]),
+        check(any("圆笺" in d for d in changed["pending"]),
               f"admin theme change missing pending record: {changed}")
         page2.select_option("#themeSelect", "christmas")
         page2.wait_for_timeout(250)

@@ -266,12 +266,33 @@ def scheme_checks(browser) -> None:
         }""")
         if title["overlap"]:
             fail(f"s12 {width}px fixed buttons overlap the main title: {title}")
+        if width == 1440:
+            page.fill("#searchInput", "主")
+            page.wait_for_selector("#searchResults.show", timeout=8000)
+            page.wait_for_timeout(300)
+            chip = page.evaluate("""() => {
+                const item = document.querySelector('#searchResultsList .song-item');
+                const label = item && item.querySelector('.song-category');
+                return {
+                    radius: label ? getComputedStyle(label).borderRadius : '',
+                    itemBg: item ? getComputedStyle(item).backgroundColor : '',
+                };
+            }""")
+            if chip["radius"] != "999px" or chip["itemBg"] != "rgb(232, 223, 211)":
+                fail(f"s12 song label/outer pill style mismatch: {chip}")
+            page.fill("#searchInput", "")
+            page.wait_for_timeout(250)
         if width in (1440, 390):
             page.click("#historyButton")
             page.wait_for_timeout(300)
             gap = page.evaluate("() => getComputedStyle(document.querySelector('#historyPanel .songs-list')).rowGap")
             if gap != "8px":
                 fail(f"s12 {width}px history rows need an 8px gap: {gap}")
+            page.go_back()
+            page.wait_for_timeout(400)
+            closed = page.evaluate("() => ({show: document.getElementById('historyPanel').classList.contains('show'), cls: document.body.className})")
+            if closed["show"] or "scheme-s12" not in closed["cls"]:
+                fail(f"s12 {width}px browser back must close history panel and keep theme: {closed}")
         if errs:
             fail(f"s12 {width}px page errors: " + " | ".join(errs[:2]))
         ctx.close()
@@ -282,7 +303,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207020000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207040000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -292,6 +313,8 @@ def scheme_checks(browser) -> None:
 
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     page = ctx.new_page()
+    published_errors: list[str] = []
+    page.on("pageerror", lambda e: published_errors.append(str(e)))
     page.route("**/*", serve_published)
     page.goto(BASE, wait_until="load", timeout=60000)
     wait_app(page)
@@ -315,6 +338,63 @@ def scheme_checks(browser) -> None:
     got = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
     if got["theme"] != "christmas" or "scheme-s12" in got["cls"]:
         fail(f"published s12 must switch to christmas via ?theme=1: {got}")
+    if published_errors:
+        fail("published s12 page errors: " + " | ".join(published_errors[:3]))
+    ctx.close()
+
+    # 历史面板：点歌后上一首/下一首列表、关闭按钮、外部点击、返回收起
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.locator('#categoriesContainer .category-card').first.click()
+    page.wait_for_timeout(400)
+    for i in range(2):
+        page.locator('#songsContainer .song-item').nth(i).click()
+        page.wait_for_timeout(700)
+        page.click('#close-viewer')
+        page.wait_for_timeout(350)
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.click('#historyButton')
+    page.wait_for_timeout(300)
+    page.locator('#recentlyViewedList .song-item').first.click()
+    page.wait_for_timeout(800)
+    state = page.evaluate("""() => ({
+        list: currentState.currentSongList.length,
+        prev: document.getElementById('prev-song').classList.contains('disabled'),
+        next: document.getElementById('next-song').classList.contains('disabled'),
+        panel: document.getElementById('historyPanel').classList.contains('show'),
+        viewer: getComputedStyle(document.getElementById('viewer-view')).display,
+    })""")
+    if state["list"] < 2 or not state["prev"] or state["next"]:
+        fail(f"history song click must build the history navigation list: {state}")
+    if state["panel"] or state["viewer"] != "flex":
+        fail(f"history song click must close panel and open viewer: {state}")
+    page.go_back()
+    page.wait_for_timeout(700)
+    back = page.evaluate("""() => ({
+        panel: document.getElementById('historyPanel').classList.contains('show'),
+        viewer: getComputedStyle(document.getElementById('viewer-view')).display,
+        cls: document.body.className,
+        main: getComputedStyle(document.getElementById('main-view')).display,
+    })""")
+    if back["panel"] or back["viewer"] != "none" or "scheme-s12" not in back["cls"]:
+        fail(f"history song back must return home without panel/viewer: {back}")
+    page.click('#historyButton')
+    page.wait_for_timeout(250)
+    page.click('#historyPanelClose')
+    page.wait_for_timeout(350)
+    if page.evaluate("() => document.getElementById('historyPanel').classList.contains('show')"):
+        fail("history close button must close the panel")
+    page.click('#historyButton')
+    page.wait_for_timeout(250)
+    page.locator('.main-title').click()
+    page.wait_for_timeout(350)
+    if page.evaluate("() => document.getElementById('historyPanel').classList.contains('show')"):
+        fail("clicking outside must close the history panel")
     ctx.close()
 
 
