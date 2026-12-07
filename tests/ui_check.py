@@ -282,6 +282,22 @@ def scheme_checks(browser) -> None:
                 fail(f"s12 song label/outer pill style mismatch: {chip}")
             page.fill("#searchInput", "")
             page.wait_for_timeout(250)
+            shadows = page.evaluate("""() => ({
+                weekly: getComputedStyle(document.getElementById('weeklyButton')).boxShadow,
+                category: getComputedStyle(document.querySelector('#categoriesContainer .category-card:not(#weeklyButton)')).boxShadow,
+            })""")
+            if "none" in shadows["weekly"] or "none" in shadows["category"]:
+                fail(f"s12 clickable cards need depth shadows: {shadows}")
+            page.locator('#categoriesContainer .category-card:not(#weeklyButton)').first.hover()
+            page.wait_for_timeout(220)
+            hover_transform = page.evaluate("() => getComputedStyle(document.querySelector('#categoriesContainer .category-card:not(#weeklyButton)')).transform")
+            if hover_transform == "none":
+                fail("s12 category cards need a hover lift")
+            page.locator('#weeklyButton').hover()
+            page.wait_for_timeout(220)
+            weekly_transform = page.evaluate("() => getComputedStyle(document.getElementById('weeklyButton')).transform")
+            if weekly_transform == "none":
+                fail("s12 weekly card needs a hover lift")
         if width in (1440, 390):
             page.click("#historyButton")
             page.wait_for_timeout(300)
@@ -303,7 +319,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207040000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207060000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
