@@ -130,7 +130,7 @@ const translations = {
         'backButton': 'Back',
         'searchPlaceholder': 'Search songs...',
         'preferredVersion': 'Preferred Version: ',
-        'updateDate': 'Update Date: ',
+        'updateDate': 'Service Date: ',
         'clearSearch': '×',
         
         // 乐谱查看器
