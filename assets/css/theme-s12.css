@@ -1,0 +1,91 @@
+/* ==========================================================================
+   s12 theme / original palette
+   Loaded only for ?theme=s12 or when published via admin.
+   No new copy: only existing DOM text is restyled.
+   ========================================================================== */
+
+html:has(body.scheme-theme) {
+    background-color: #f5f1e8;
+}
+
+body.scheme-theme {
+    background-color: #f5f1e8;
+    color: #5a4a3a;
+}
+
+body.scheme-theme .container {
+    max-width: 1000px;
+    padding: 20px 20px 80px;
+}
+
+/* ---------- s12: pill controls ------------------------------------------- */
+body.scheme-s12 .container { max-width: 880px; padding: 32px 24px 100px; }
+body.scheme-s12 .main-title { margin: 24px 0 20px; font-size: 2.35rem; letter-spacing: 0.1em; }
+body.scheme-s12 .search-box { max-width: 520px; }
+body.scheme-s12 .search-input { height: 50px; border: 1px solid #d4c8b8; border-radius: 999px; background: #fffdf8; padding: 0 48px 0 22px; }
+body.scheme-s12 .version-preference { margin: 16px 0 24px; padding: 0; background: transparent; box-shadow: none; }
+body.scheme-s12 .version-select { border: 1px solid #d4c8b8; border-radius: 999px; background: #fffdf8; }
+body.scheme-s12 #weeklyButton.category-card { margin: 0 0 16px; padding: 30px 34px; border: 1px solid #d4c8b8; border-radius: 32px; background: #e8dfd3; box-shadow: none; text-align: center; }
+body.scheme-s12 #weeklyButton h2 { color: #5a4a3a; font-size: 1.8rem; }
+body.scheme-s12 #weeklyButton .update-date { color: #6b4f3b; font-style: normal; }
+body.scheme-s12 .categories-list { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+body.scheme-s12 .categories-list .category-card { display: flex; flex-direction: row; align-items: center; justify-content: space-between; min-height: 0; margin: 0; padding: 18px 26px; border: 1px solid #d4c8b8; border-radius: 999px; background: #e8dfd3; text-align: left; box-shadow: none; }
+body.scheme-s12 .categories-list .category-card h2 { color: #5a4a3a; font-size: 1.12rem; margin: 0; }
+body.scheme-s12 .categories-list .category-card p { color: #6b4f3b; margin: 0; }
+body.scheme-s12 #categoryTitle, body.scheme-s12 #weeklyTitle { text-align: center; color: #6b4f3b; }
+body.scheme-s12 .back-button { border: 1px solid #d4c8b8; border-radius: 999px; background: #e8dfd3; color: #5a4a3a; }
+body.scheme-s12 #category-view .songs-list,
+body.scheme-s12 #weekly-view .songs-list,
+body.scheme-s12 #searchResultsList { display: flex; flex-direction: column; gap: 8px; padding: 0; }
+body.scheme-s12 .song-item { margin: 0; padding: 14px 22px; border: 1px solid #d4c8b8; border-radius: 999px; background: #faf6ef; }
+body.scheme-s12 .song-item:hover { background: #e8dfd3; }
+body.scheme-s12 .song-number { color: #8c6a4d; }
+body.scheme-s12 .song-title { color: #5a4a3a; }
+
+/* ---------- shared small-screen collapse --------------------------------- */
+@media (max-width: 768px) {
+    body.scheme-s12 #main-view { display: block; }
+    body.scheme-s12 .container { max-width: none; padding: 18px 16px 60px; }
+    body.scheme-s12 .main-title { margin-top: 60px; font-size: 2rem; letter-spacing: 0.05em; }
+    body.scheme-s12 .search-box { width: 100%; max-width: none; }
+    body.scheme-s12 .version-preference { justify-content: flex-start; margin: 12px 0 16px; }
+    body.scheme-s12 #weeklyButton.category-card { min-height: 0; margin-left: 0; margin-right: 0; padding: 24px; }
+    body.scheme-s12 .categories-list { display: flex; flex-direction: column; gap: 10px; overflow: visible; padding: 0; }
+    body.scheme-s12 .categories-list .category-card { width: auto; min-height: 0; flex: none; transform: none; grid-column: auto; padding: 18px; }
+    body.scheme-s12 #category-view .songs-list,
+    body.scheme-s12 #weekly-view .songs-list,
+    body.scheme-s12 #searchResultsList { display: flex; flex-direction: column; gap: 8px; padding: 0; background-image: none; }
+    body.scheme-s12 .song-item { padding: 12px 14px; box-shadow: none; transform: none; }
+    body.scheme-s12 #categoryTitle,
+    body.scheme-s12 #weeklyTitle { font-size: 1.7rem; }
+}
+
+@media (max-width: 1240px) {
+    body.scheme-s12 .main-title { margin-top: 60px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.scheme-s12 *,
+    body.scheme-s12 *::before,
+    body.scheme-s12 *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+
+/* ---------- s12-only refinements ----------------------------------------- */
+body.scheme-s12 .version-preference {
+    justify-content: center;
+}
+
+body.scheme-s12 .history-panel-container .songs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+}
+
+body.scheme-s12 .history-panel-container .song-item {
+    margin: 0;
+}

@@ -342,12 +342,7 @@ const github = {
 // ==================== 站点主题 ====================
 const SITE_THEME_LABELS = {
     default: '默认主题',
-    magazine: '杂志主题',
-    warm: '杂志主题',        // 兼容旧草稿/旧链接
-    serene: '杂志主题',      // 兼容旧草稿/旧链接
-    editorial: '杂志主题',   // 兼容旧草稿/旧链接
-    amber: '杂志主题',       // 兼容旧草稿/旧链接
-    qinglan: '杂志主题',     // 兼容旧草稿/旧链接
+    s12: 's12 主题',
     christmas: '圣诞主题'
 };
 
@@ -356,33 +351,14 @@ function themeFromHtml(html) {
     const m = String(html || '').match(
         /<body\b[^>]*\bclass\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i);
     const cls = m ? (m[2] !== undefined ? m[2] : m[3]) : '';
-    if (/(^|\s)(?:magazine-theme|warm-theme|serene-theme|editorial-theme|amber-theme|qinglan-theme)(\s|$)/.test(cls)) return 'magazine';
+    if (/(^|\s)scheme-s12(\s|$)/.test(cls)) return 's12';
     if (/(^|\s)christmas-theme(\s|$)/.test(cls)) return 'christmas';
     return 'default';
 }
 
-/* 旧版主题类：需要迁移但不应被当作编辑器的当前主题 */
-function legacyThemeClass(html) {
-    const m = String(html || '').match(
-        /<body\b[^>]*\bclass\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i);
-    const cls = m ? (m[2] !== undefined ? m[2] : m[3]) : '';
-    if (/(^|\s)warm-theme(\s|$)/.test(cls)) return 'warm';
-    if (/(^|\s)serene-theme(\s|$)/.test(cls)) return 'serene';
-    if (/(^|\s)editorial-theme(\s|$)/.test(cls)) return 'editorial';
-    if (/(^|\s)amber-theme(\s|$)/.test(cls)) return 'amber';
-    if (/(^|\s)qinglan-theme(\s|$)/.test(cls)) return 'qinglan';
-    return '';
-}
-
-function originalThemeForDiff() {
-    return legacyThemeClass(appState.originalIndexHtml || '') ? 'legacy'
-        : themeFromHtml(appState.originalIndexHtml || '');
-}
-
 /* 把主题写进 index.html/404.html 的 body class，保留其他 class */
 function setThemeInHtml(html, theme) {
-    const next = (theme === 'magazine' || theme === 'warm' || theme === 'serene' || theme === 'editorial' || theme === 'amber' || theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
-    const normalized = (next === 'warm' || next === 'serene' || next === 'editorial' || next === 'amber' || next === 'qinglan') ? 'magazine' : next;
+    const normalized = (theme === 's12' || theme === 'christmas') ? theme : 'default';
     return String(html).replace(/<body\b([^>]*)>/i, function(_, attrs) {
         let existing = '';
         let cleaned = attrs.replace(
@@ -391,14 +367,31 @@ function setThemeInHtml(html, theme) {
                 existing = quoted !== undefined ? quoted : unquoted;
                 return '';
             });
-        let classes = existing.replace(/(^|\s)(?:magazine-theme|warm-theme|serene-theme|editorial-theme|amber-theme|qinglan-theme|christmas-theme)(?=\s|$)/g, ' ')
+        let classes = existing.replace(/(^|\s)(?:scheme-theme|scheme-s\d+|magazine-theme|warm-theme|serene-theme|editorial-theme|amber-theme|qinglan-theme|christmas-theme)(?=\s|$)/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
-        if (normalized === 'magazine') classes = classes ? classes + ' magazine-theme' : 'magazine-theme';
-        else if (normalized === 'christmas') classes = classes ? classes + ' christmas-theme' : 'christmas-theme';
+        if (normalized === 's12') {
+            classes = classes ? classes + ' scheme-theme scheme-s12' : 'scheme-theme scheme-s12';
+        } else if (normalized === 'christmas') {
+            classes = classes ? classes + ' christmas-theme' : 'christmas-theme';
+        }
         cleaned = cleaned.replace(/\s+$/, '');
         return '<body' + cleaned + (classes ? ' class="' + classes + '"' : '') + '>';
     });
+}
+
+function stripThemeCssLinks(html) {
+    return String(html).replace(
+        /^[ \t]*<link\b(?=[^>]*href="assets\/css\/theme-)[^>]*>[ \t]*(?:\r?\n|$)/gm, '');
+}
+
+function prepareIndexTheme(html, theme, version) {
+    let out = stripThemeCssLinks(html);
+    if (theme === 's12') {
+        out = out.replace(/<\/head>/i,
+            `    <link rel="stylesheet" href="assets/css/theme-s12.css?v=${version}">\n</head>`);
+    }
+    return out;
 }
 
 function themeLabel(theme) {
@@ -418,7 +411,7 @@ const appState = {
     originalSongsJsonSha: null,
     pendingImageOps: [],          // { type: 'add'|'delete', filename, data (base64) }
     pendingChanges: [],           // 人类可读的变更描述
-    siteTheme: 'default',         // 站点主题：default | magazine | christmas
+    siteTheme: 'default',         // 站点主题：default | christmas
     lastCommitSha: null,
     lastCommitMessage: null,
     imageFileCache: null,         // GitHub 上 img/ 的文件列表缓存
@@ -485,7 +478,7 @@ async function restoreWorkingState() {
     if (typeof saved.script === 'string') appState.workingScriptJs = saved.script;
     if (typeof saved.index === 'string') appState.workingIndexHtml = saved.index;
     const restoredTheme = saved.siteTheme || (saved.christmasTheme ? 'christmas' : 'default');
-    appState.siteTheme = (restoredTheme === 'warm' || restoredTheme === 'serene' || restoredTheme === 'editorial' || restoredTheme === 'amber' || restoredTheme === 'qinglan') ? 'magazine' : restoredTheme;
+    appState.siteTheme = (restoredTheme === 's12' || restoredTheme === 'christmas') ? restoredTheme : 'default';
     showToast('已恢复未发布的本地更改', '');
 }
 
@@ -495,7 +488,7 @@ function hasWorkingDiff() {
     return JSON.stringify(appState.workingSongsData) !== JSON.stringify(appState.originalSongsData) ||
         (appState.workingIndexHtml || '') !== (appState.originalIndexHtml || '') ||
         (appState.workingScriptJs || '') !== (appState.originalScriptJs || '') ||
-        appState.siteTheme !== originalThemeForDiff() ||
+        appState.siteTheme !== themeFromHtml(appState.originalIndexHtml || '') ||
         appState.pendingImageOps.length > 0;
 }
 
@@ -515,14 +508,6 @@ async function clearPendingChanges() {
     appState.pendingChanges = [];
     appState.pendingImageOps = [];
     appState._pendingTranslations = {};
-    if (legacyThemeClass(appState.originalIndexHtml || '')) {
-        appState.pendingChanges.push({
-            type: 'settings',
-            description: '迁移旧主题类到杂志主题',
-            time: Date.now(),
-            _dedupKey: 'settings:theme'
-        });
-    }
     updatePendingUI();
     await idb.putState('pending_changes', []).catch(() => {});
     await idb.putState('pending_image_ops', []).catch(() => {});
@@ -800,16 +785,6 @@ async function loadAllData() {
         // 先恢复工作副本，再恢复待发布更改描述
         await restoreWorkingState();
         await loadPendingFromIDB();
-        if (legacyThemeClass(appState.originalIndexHtml || '') &&
-            !appState.pendingChanges.some(c => c._dedupKey === 'settings:theme')) {
-            appState.pendingChanges.push({
-                type: 'settings',
-                description: '迁移旧主题类到杂志主题',
-                time: Date.now(),
-                _dedupKey: 'settings:theme'
-            });
-            updatePendingUI();
-        }
         renderDashboard();
     } catch (e) {
         console.error('加载数据失败:', e);
@@ -3069,20 +3044,16 @@ function saveWeeklySongs() {
 
 // ==================== 网站设置 ====================
 function renderSettings() {
-    if (appState.siteTheme === 'warm' || appState.siteTheme === 'serene' ||
-        appState.siteTheme === 'editorial' || appState.siteTheme === 'amber' ||
-        appState.siteTheme === 'qinglan') {
-        appState.siteTheme = 'magazine';
-    }
+    if (appState.siteTheme !== 's12' && appState.siteTheme !== 'christmas') appState.siteTheme = 'default';
     $('settingsContainer').innerHTML = `
         <div class="setting-item">
             <div class="setting-item-left">
                 <div class="setting-item-label">🎨 站点主题</div>
-                <div class="setting-item-desc">切换全站外观；发布后生效。杂志为象牙纸/李子紫的杂志版式：超大刊头、目录索引、双列曲目；圣诞主题含雪花与圣诞树装饰。</div>
+                <div class="setting-item-desc">切换全站外观；发布后生效。s12 为原版米色/棕色的胶囊列表方案；圣诞主题含雪花与圣诞树装饰。</div>
             </div>
             <select class="form-select" id="themeSelect" aria-label="站点主题" style="width:172px;flex:0 0 auto;">
                 <option value="default" ${appState.siteTheme === 'default' ? 'selected' : ''}>默认主题</option>
-                <option value="magazine" ${appState.siteTheme === 'magazine' ? 'selected' : ''}>杂志主题</option>
+                <option value="s12" ${appState.siteTheme === 's12' ? 'selected' : ''}>s12 主题</option>
                 <option value="christmas" ${appState.siteTheme === 'christmas' ? 'selected' : ''}>圣诞主题</option>
             </select>
         </div>
@@ -3103,7 +3074,7 @@ function renderSettings() {
         appState.pendingChanges = appState.pendingChanges.filter(c => c._dedupKey !== 'settings:christmas');
         addPendingChange('settings', '切换站点主题：' + themeLabel(appState.siteTheme), null, dedupKey);
         // 净零检测：若与原始状态一致则自动清除
-        const origTheme = originalThemeForDiff();
+        const origTheme = themeFromHtml(appState.originalIndexHtml || '');
         if (appState.siteTheme === origTheme) {
             appState.pendingChanges = appState.pendingChanges.filter(
                 c => c._dedupKey !== dedupKey && c._dedupKey !== 'settings:christmas');
@@ -3317,10 +3288,11 @@ async function doActualPublish(commitMsg, newVersion, latestSha) {
         }
         indexContent = indexContent.replace(/assets\/js\/script\.js\?v=[^"]*/, `assets/js/script.js?v=${newVersion}`);
         indexContent = indexContent.replace(/assets\/css\/style\.css\?v=[^"]*/, `assets/css/style.css?v=${newVersion}`);
-        indexContent = indexContent.replace(/assets\/css\/theme-(?:magazine|warm|serene|amber|qinglan|editorial)\.css\?v=[^"]*/, `assets/css/theme-magazine.css?v=${newVersion}`);
+        const publishTheme = (appState.siteTheme === 's12' || appState.siteTheme === 'christmas') ? appState.siteTheme : 'default';
+        indexContent = prepareIndexTheme(indexContent, publishTheme, newVersion);
 
-        // 4. 更新 index.html 的站点主题（默认/杂志/圣诞）
-        indexContent = setThemeInHtml(indexContent, appState.siteTheme);
+        // 4. 更新 index.html 的站点主题（默认/圣诞）
+        indexContent = setThemeInHtml(indexContent, publishTheme);
 
         // 6. 序列化 data/songs.json
         const songsContent = JSON.stringify(appState.workingSongsData, null, 2);

@@ -630,10 +630,11 @@ function isV2DeepLink() {
 
 // 站点主题：默认 / 杂志 / 圣诞
 // 切换只改 body class；杂志装饰全部由 CSS 完成，圣诞沿用原有雪花/装饰逻辑。
-const SCHEME_CLASSES = Array.from({ length: 20 }, (_, i) => 'scheme-s' + (i + 1));
+const SCHEME_CLASSES = ['scheme-s12'];
 
 function clearSchemeTheme() {
     document.body.classList.remove('scheme-theme', ...SCHEME_CLASSES);
+    for (let i = 1; i <= 20; i++) document.body.classList.remove('scheme-s' + i);
 }
 
 function applySchemeTheme(scheme) {
@@ -641,18 +642,17 @@ function applySchemeTheme(scheme) {
         'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme');
     clearSchemeTheme();
     removeChristmasDecorations();
-    document.body.classList.add('scheme-theme', scheme);
+    document.body.classList.add('scheme-theme', scheme || 'scheme-s12');
     document.body.dataset.siteTheme = 'scheme';
-    return scheme;
+    return scheme || 'scheme-s12';
 }
 
 function applySiteTheme(theme) {
-    const next = (theme === 'magazine' || theme === 'warm' || theme === 'serene' || theme === 'editorial' || theme === 'amber' || theme === 'qinglan' || theme === 'christmas') ? theme : 'default';
-    const normalized = (next === 'warm' || next === 'serene' || next === 'editorial' || next === 'amber' || next === 'qinglan') ? 'magazine' : next;
+    const normalized = theme === 'christmas' ? 'christmas' : 'default';
     clearSchemeTheme();
     document.body.classList.toggle('christmas-theme', normalized === 'christmas');
-    document.body.classList.toggle('magazine-theme', normalized === 'magazine');
-    document.body.classList.remove('warm-theme', 'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme'); // 旧版主题类，迁移到 magazine
+    document.body.classList.remove('magazine-theme', 'warm-theme', 'serene-theme',
+        'editorial-theme', 'amber-theme', 'qinglan-theme');
     document.body.dataset.siteTheme = normalized;
     if (normalized === 'christmas') {
         // 重复调用时不要叠加装饰或第二个雪花 interval
@@ -667,29 +667,22 @@ function applySiteTheme(theme) {
 }
 
 // 初始化主题设置
-// ?theme=s1..s20 预览原版配色方案；?theme=magazine|2 预览杂志；warm/serene/editorial/amber/qinglan 为兼容旧链接的别名。
-// ?theme=christmas|1 预览圣诞；?theme=default|0 关闭。
+// ?theme=s12 预览新方案；?theme=christmas|1 预览圣诞；?theme=default|0 关闭。
 // 无参数时沿用 HTML body 上的主题类（后台选择的结果）。
 function initTheme() {
     const urlParams = new URLSearchParams(window.location.search);
     const themeParam = (urlParams.get('theme') || '').toLowerCase();
-    const schemeMatch = /^s(1[0-9]|20|[1-9])$/.exec(themeParam);
-    if (schemeMatch) {
-        applySchemeTheme('scheme-s' + schemeMatch[1]);
+    if (themeParam === 's12') {
+        applySchemeTheme('scheme-s12');
         return;
     }
     let theme;
     if (themeParam === '1' || themeParam === 'christmas') theme = 'christmas';
-    else if (themeParam === '2' || themeParam === 'magazine' || themeParam === 'warm' ||
-             themeParam === 'serene' || themeParam === 'editorial' ||
-             themeParam === 'amber' || themeParam === 'qinglan') theme = 'magazine';
     else if (themeParam === '0' || themeParam === 'default' || themeParam === 'off') theme = 'default';
-    else if (document.body.classList.contains('magazine-theme') ||
-             document.body.classList.contains('warm-theme') ||
-             document.body.classList.contains('serene-theme') ||
-             document.body.classList.contains('editorial-theme') ||
-             document.body.classList.contains('amber-theme') ||
-             document.body.classList.contains('qinglan-theme')) theme = 'magazine';
+    else if (document.body.classList.contains('scheme-s12')) {
+        applySchemeTheme('scheme-s12');
+        return;
+    }
     else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
     else theme = 'default';
     applySiteTheme(theme);

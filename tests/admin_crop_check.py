@@ -844,25 +844,18 @@ def main() -> int:
         theme_cases = page2.evaluate(
             """() => {
                 const cases = [
-                    ['<html><body><main></main></body></html>', 'magazine'],
-                    ['<html><body class="christmas-theme"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="x magazine-theme y"><main></main></body></html>', 'christmas'],
-                    ['<html><body class="magazine-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="magazine-theme-x"><main></main></body></html>', 'default'],
-                    ['<html><body class=christmas-theme><main></main></body></html>', 'default'],
-                    ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="qinglan-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="qinglan-theme"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="qinglan-theme-x"><main></main></body></html>', 'default'],
-                    ['<html><body class="amber-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="amber-theme"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="editorial-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="editorial-theme"><main></main></body></html>', 'magazine'],
-                    ['<html><body class="serene-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="serene-theme"><main></main></body></html>', 'magazine'],
+                    ['<html><body><main></main></body></html>', 'default'],
+                    ['<html><body><main></main></body></html>', 'christmas'],
+                    ['<html><body><main></main></body></html>', 's12'],
+                    ['<html><body class="christmas-theme"><main></main></body></html>', 'default'],
+                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'default'],
+                    ['<html><body class="foo christmas-theme bar"><main></main></body></html>', 'christmas'],
+                    ['<html><body class="magazine-theme"><main></main></body></html>', 'christmas'],
                     ['<html><body class="warm-theme"><main></main></body></html>', 'default'],
-                    ['<html><body class="warm-theme"><main></main></body></html>', 'magazine'],
+                    ['<html><body class="magazine-theme-x"><main></main></body></html>', 'default'],
+                    ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'christmas'],
+                    ['<html><body class="scheme-theme scheme-s12"><main></main></body></html>', 'default'],
+                    ['<html><body class="scheme-theme scheme-s12"><main></main></body></html>', 's12'],
                 ];
                 return cases.map(([html, theme]) => {
                     const out = setThemeInHtml(html, theme);
@@ -870,24 +863,37 @@ def main() -> int:
                 });
             }"""
         )
-        for case in theme_cases:
-            check(case["back"] in ("magazine", "christmas", "default"),
-                  f"themeFromHtml returned invalid theme: {case}")
         check([c["back"] for c in theme_cases] ==
-              ["magazine", "magazine", "magazine", "christmas", "default", "default", "default", "magazine",
-               "default", "magazine", "default", "default", "magazine", "default", "magazine", "default", "magazine",
-               "default", "magazine"],
+              ["default", "christmas", "s12", "default", "default", "christmas", "christmas",
+               "default", "default", "christmas", "default", "s12"],
               f"setThemeInHtml/themeFromHtml round-trip failed: {theme_cases}")
-        check("foo bar magazine-theme" in theme_cases[2]["out"],
-              f"setThemeInHtml must preserve other body classes: {theme_cases[2]}")
-        check("<body>" in theme_cases[4]["out"],
-              f"default theme should remove theme class: {theme_cases[4]}")
-        check("magazine-theme-x" in theme_cases[5]["out"],
-              f"substring class must not be partially removed: {theme_cases[5]}")
-        check('data-x="1"' in theme_cases[7]["out"] and "foo bar magazine-theme" in theme_cases[7]["out"],
-              f"other body attrs/classes must be preserved: {theme_cases[7]}")
-        check("qinglan-theme-x" in theme_cases[10]["out"] and "magazine-theme" not in theme_cases[8]["out"],
-              f"legacy qinglan classes must be migrated/cleared only as whole tokens: {theme_cases}")
+        check("scheme-theme scheme-s12" in theme_cases[2]["out"],
+              f"s12 theme must add scheme classes: {theme_cases[2]}")
+        check("foo bar" in theme_cases[4]["out"] and "christmas-theme" not in theme_cases[4]["out"],
+              f"default theme must preserve other classes and remove christmas class: {theme_cases[4]}")
+        check("<body>" in theme_cases[3]["out"],
+              f"default theme should remove theme class: {theme_cases[3]}")
+        check("magazine-theme-x" in theme_cases[8]["out"],
+              f"substring class must not be partially removed: {theme_cases[8]}")
+        check('data-x="1"' in theme_cases[9]["out"] and "foo bar christmas-theme" in theme_cases[9]["out"],
+              f"other body attrs/classes must be preserved: {theme_cases[9]}")
+        check("magazine-theme" not in theme_cases[6]["out"] and "scheme-s12" not in theme_cases[10]["out"],
+              f"old theme classes must be cleared on publish: {theme_cases}")
+
+        prepared = page2.evaluate(
+            """() => {
+                const staticLink = '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=1">';
+                const script = '<script>document.write(' + String.fromCharCode(39) + '<link rel="stylesheet" href="assets/css/theme-s12.css?v=0">' + String.fromCharCode(39) + ')</script>';
+                const src = '<!DOCTYPE html><html><head>' + String.fromCharCode(10) + staticLink + String.fromCharCode(10) + script + String.fromCharCode(10) + '</head><body class="scheme-theme scheme-s12"></body></html>';
+                return {def: prepareIndexTheme(src, 'default', '9'), s12: prepareIndexTheme(src, 's12', '9')};
+            }"""
+        )
+        check('theme-s12.css?v=1' not in prepared["def"],
+              f"default publish must remove the static s12 link: {prepared['def']}")
+        check('document.write' in prepared["def"] and 'theme-s12.css?v=0' in prepared["def"],
+              f"link cleanup must not break the inline loader script: {prepared['def']}")
+        check(prepared["s12"].count('theme-s12.css?v=9') == 1 and 'document.write' in prepared["s12"],
+              f"s12 publish must insert one static link without touching the inline script: {prepared['s12']}")
 
         page2.evaluate(
             """() => {
@@ -909,13 +915,16 @@ def main() -> int:
         page2.wait_for_selector("#themeSelect", state="visible", timeout=10000)
         check(page2.input_value("#themeSelect") == "christmas",
               "admin theme select must reflect the current Christmas theme")
-        page2.select_option("#themeSelect", "magazine")
+        check(page2.evaluate("() => [...document.querySelectorAll('#themeSelect option')].map(o => o.value)") ==
+              ["default", "s12", "christmas"],
+              "admin theme select must only offer default/s12/christmas")
+        page2.select_option("#themeSelect", "s12")
         page2.wait_for_timeout(250)
         changed = page2.evaluate(
             "() => ({theme: appState.siteTheme, pending: appState.pendingChanges.map(c => c.description)})"
         )
-        check(changed["theme"] == "magazine", f"admin theme select did not update state: {changed}")
-        check(any("杂志" in d for d in changed["pending"]),
+        check(changed["theme"] == "s12", f"admin theme select did not update state: {changed}")
+        check(any("s12" in d for d in changed["pending"]),
               f"admin theme change missing pending record: {changed}")
         page2.select_option("#themeSelect", "christmas")
         page2.wait_for_timeout(250)
@@ -925,7 +934,7 @@ def main() -> int:
         check(reverted["theme"] == "christmas" and reverted["pending"] == 0,
               f"admin theme net-zero detection failed: {reverted}")
 
-        # 旧版圣诞开关草稿：回退到默认主题时必须清掉 settings:christmas，不能卡发布
+        # 旧版圣诞开关草稿：回退到默认主题时必须清掉 settings:christmas
         page2.evaluate("""() => {
             appState.originalIndexHtml = '<html><body></body></html>';
             appState.workingIndexHtml = appState.originalIndexHtml;
@@ -935,7 +944,7 @@ def main() -> int:
             appState.pendingImageOps = [];
             renderSettings();
         }""")
-        page2.select_option("#themeSelect", "magazine")
+        page2.select_option("#themeSelect", "christmas")
         page2.wait_for_timeout(150)
         page2.select_option("#themeSelect", "default")
         page2.wait_for_timeout(150)
@@ -943,8 +952,8 @@ def main() -> int:
         check(legacy["theme"] == "default" and legacy["pending"] == [],
               f"legacy settings:christmas must be cleared on net-zero: {legacy}")
 
-        # 旧草稿 siteTheme=warm/serene/amber/qinglan 打开设置时应显示/归一为 magazine
-        for old_theme in ("warm", "serene", "editorial", "amber", "qinglan"):
+        # 旧草稿 siteTheme 一律归一为默认
+        for old_theme in ("magazine", "warm", "serene", "editorial", "amber", "qinglan"):
             page2.evaluate("""(t) => {
                 appState.originalIndexHtml = '<html><body></body></html>';
                 appState.workingIndexHtml = appState.originalIndexHtml;
@@ -954,25 +963,8 @@ def main() -> int:
                 renderSettings();
             }""", old_theme)
             page2.wait_for_timeout(120)
-            check(page2.input_value("#themeSelect") == "magazine",
-                  f"legacy siteTheme {old_theme} must display magazine: {page2.input_value('#themeSelect')}")
-        # 旧 published amber/qinglan class 必须形成可发布的迁移 diff（即使 siteTheme 显示 magazine）
-        legacy_diff = page2.evaluate("""() => {
-            const base = {weeklySongs: {updateDate: 'x', songs: []}, categories: {}};
-            appState.originalIndexHtml = '<html><body class="amber-theme"></body></html>';
-            appState.workingIndexHtml = appState.originalIndexHtml;
-            appState.originalSongsData = JSON.parse(JSON.stringify(base));
-            appState.workingSongsData = JSON.parse(JSON.stringify(base));
-            appState.originalScriptJs = 'x';
-            appState.workingScriptJs = 'x';
-            appState.siteTheme = 'magazine';
-            appState.pendingChanges = [{type: 'settings', description: '迁移旧主题类到杂志主题',
-                                        _dedupKey: 'settings:theme', time: 1}];
-            appState.pendingImageOps = [];
-            return {legacy: legacyThemeClass(appState.originalIndexHtml), diff: hasWorkingDiff()};
-        }""")
-        check(legacy_diff["legacy"] == "amber" and legacy_diff["diff"] is True,
-              f"legacy published theme class must produce a publishable migration diff: {legacy_diff}")
+            check(page2.input_value("#themeSelect") == "default",
+                  f"legacy siteTheme {old_theme} must display default: {page2.input_value('#themeSelect')}")
         ctx2.close()
 
         browser.close()
