@@ -1219,6 +1219,13 @@ def main() -> int:
                     }""")
                     if pf["d"] != "block" or pf["l"] < 1.2 or pf["l"] > 1.4 or pf["r"] > 0.5:
                         fail(f"playing frame must hug barlines (left~1.3, right~0): {pf}")
+                    frame.locator('body').evaluate("""() => new Promise(resolve => {
+                      const el = document.querySelector('.bar[data-bar="15"]');
+                      const ok = () => getComputedStyle(el, '::after').backgroundImage.includes('linear-gradient')
+                          ? resolve() : requestAnimationFrame(ok);
+                      ok();
+                      setTimeout(resolve, 1500);
+                    })""")
                     eb16 = frame.locator('.bar[data-bar="15"]').evaluate("el=>({cls:el.className,bg:getComputedStyle(el,'::after').backgroundImage})")
                     if "endbar-thin-thick" not in eb16["cls"] or "linear-gradient" not in eb16["bg"]:
                         fail(f"jt017 bar16 endbar thinThick missing: {eb16}")
