@@ -311,21 +311,48 @@ def scheme_checks(browser) -> None:
                 fail(f"s12 {width}px browser back must close history panel and keep theme: {closed}")
             if width == 1440:
                 page.locator('#categoriesContainer .category-card').first.click()
+                page.wait_for_timeout(60)
                 exiting = page.evaluate("""() => ({
-                    weekly: document.getElementById('weeklyButton').classList.contains('cards-exiting'),
-                    categories: document.querySelector('.categories-list').classList.contains('cards-exiting'),
+                    body: document.body.classList.contains('s12-home-exiting'),
+                    language: getComputedStyle(document.getElementById('languageButton')).display,
+                    history: getComputedStyle(document.getElementById('historyButton')).display,
+                    mainOpacity: getComputedStyle(document.getElementById('main-view')).opacity,
                 })""")
-                if not exiting["weekly"] or not exiting["categories"]:
-                    fail(f"s12 category navigation needs a card exit animation: {exiting}")
-                page.wait_for_timeout(360)
+                if not exiting["body"] or exiting["language"] != "flex" or exiting["history"] != "flex":
+                    fail(f"s12 home exit must fade the whole view and keep buttons fading: {exiting}")
+                page.wait_for_timeout(320)
                 nav = page.evaluate("""() => ({
                     main: getComputedStyle(document.getElementById('main-view')).display,
                     category: getComputedStyle(document.getElementById('category-view')).display,
+                    language: getComputedStyle(document.getElementById('languageButton')).display,
+                    history: getComputedStyle(document.getElementById('historyButton')).display,
                 })""")
-                if nav["main"] != "none" or nav["category"] != "block":
-                    fail(f"s12 category view should appear after the card exit: {nav}")
+                if nav["main"] != "none" or nav["category"] != "block" or nav["language"] != "none" or nav["history"] != "none":
+                    fail(f"s12 category view should appear after the whole home exit: {nav}")
                 page.click('#backButton')
+                page.wait_for_timeout(60)
+                entering = page.evaluate("() => document.body.classList.contains('s12-home-entering')")
+                if not entering:
+                    fail("s12 home return needs the whole-view enter animation")
                 page.wait_for_timeout(500)
+                page.locator('#weeklyButton').click()
+                page.wait_for_timeout(60)
+                exiting = page.evaluate("""() => ({
+                    body: document.body.classList.contains('s12-home-exiting'),
+                    language: getComputedStyle(document.getElementById('languageButton')).display,
+                    history: getComputedStyle(document.getElementById('historyButton')).display,
+                })""")
+                if not exiting["body"] or exiting["language"] != "flex" or exiting["history"] != "flex":
+                    fail(f"s12 weekly navigation must fade the whole home view: {exiting}")
+                page.wait_for_timeout(320)
+                weekly = page.evaluate("""() => ({
+                    main: getComputedStyle(document.getElementById('main-view')).display,
+                    weekly: getComputedStyle(document.getElementById('weekly-view')).display,
+                })""")
+                if weekly["main"] != "none" or weekly["weekly"] != "block":
+                    fail(f"s12 weekly view should appear after the whole home exit: {weekly}")
+                page.click('#backButtonWeekly')
+                page.wait_for_timeout(400)
         if errs:
             fail(f"s12 {width}px page errors: " + " | ".join(errs[:2]))
         ctx.close()
@@ -336,7 +363,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207080000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207090000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):

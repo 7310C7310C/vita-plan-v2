@@ -617,8 +617,7 @@ function cancelHomeCardsOut() {
         clearTimeout(homeCardsExitTimer);
         homeCardsExitTimer = 0;
     }
-    weeklyButton.classList.remove('cards-exiting');
-    categoriesContainer.classList.remove('cards-exiting');
+    document.body.classList.remove('s12-home-exiting');
 }
 
 function animateHomeCardsOut(done) {
@@ -631,27 +630,22 @@ function animateHomeCardsOut(done) {
         done();
         return;
     }
-    weeklyButton.classList.add('cards-exiting');
-    categoriesContainer.classList.add('cards-exiting');
+    document.body.classList.add('s12-home-exiting');
     homeCardsExitTimer = setTimeout(function () {
         homeCardsExitTimer = 0;
         done();
-        weeklyButton.classList.remove('cards-exiting');
-        categoriesContainer.classList.remove('cards-exiting');
+        document.body.classList.remove('s12-home-exiting');
     }, 170);
 }
 
 function animateHomeCardsIn() {
     if (!s12CardAnimationEnabled()) return;
     cancelHomeCardsOut();
-    [weeklyButton, categoriesContainer].forEach(function (el) {
-        el.classList.remove('cards-entering');
-        void el.offsetWidth;
-        el.classList.add('cards-entering');
-    });
+    document.body.classList.remove('s12-home-entering');
+    void document.body.offsetWidth;
+    document.body.classList.add('s12-home-entering');
     setTimeout(function () {
-        weeklyButton.classList.remove('cards-entering');
-        categoriesContainer.classList.remove('cards-entering');
+        document.body.classList.remove('s12-home-entering');
     }, 520);
 }
 
@@ -670,9 +664,9 @@ function showHomeView() {
     categoryView.style.display = 'none';
     weeklyView.style.display = 'none';
     mainView.style.display = 'block';
-    if (wasHidden) animateHomeCardsIn();
     historyButton.style.display = 'flex';
     document.getElementById('languageButton').style.display = 'flex';
+    if (wasHidden) animateHomeCardsIn();
     if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
     currentState.openedFrom = null;
     currentState.isSearchActive = false;
@@ -1306,6 +1300,8 @@ function showCategory(categoryName) {
             mainView.style.display = 'none';
             categoryView.style.display = 'block';
             animatePageIn(categoryView);
+            historyButton.style.display = 'none';
+            document.getElementById('languageButton').style.display = 'none';
         });
         categoryTitle.textContent = t(categoryName, 'categories');
         // 创建四个子分类：通用、甲年、乙年、丙年
@@ -1334,8 +1330,6 @@ function showCategory(categoryName) {
             subCategoryElement.addEventListener('click', () => showSubCategory(categoryName, subCat, songsBySubCategory[subCat]));
             songsContainer.appendChild(subCategoryElement);
         });
-        historyButton.style.display = 'none';
-        document.getElementById('languageButton').style.display = 'none';
         window.scrollTo(0, 0);
         return;
     }
@@ -1359,9 +1353,9 @@ function showCategory(categoryName) {
         mainView.style.display = 'none';
         categoryView.style.display = 'block';
         animatePageIn(categoryView);
+        historyButton.style.display = 'none';
+        document.getElementById('languageButton').style.display = 'none';
     });
-    historyButton.style.display = 'none';
-    document.getElementById('languageButton').style.display = 'none';
     window.scrollTo(0, 0);
 }
 
@@ -1428,9 +1422,9 @@ function showWeeklySongs() {
         mainView.style.display = 'none';
         weeklyView.style.display = 'block';
         animatePageIn(weeklyView);
+        historyButton.style.display = 'none';
+        document.getElementById('languageButton').style.display = 'none';
     });
-    historyButton.style.display = 'none';
-    document.getElementById('languageButton').style.display = 'none';
     
     // 重置预加载状态（当重新进入本周歌曲时）
     weeklySongsPreloaded = false;
@@ -2030,10 +2024,10 @@ function setupEventListeners() {
             // 常规返回首页行为
             categoryView.style.display = 'none';
             mainView.style.display = 'block';
-            animateHomeCardsIn();
             // 返回主界面时显示历史按钮和语言切换按钮
             historyButton.style.display = 'flex';
             document.getElementById('languageButton').style.display = 'flex';
+            animateHomeCardsIn();
             goHome();
         }
     });
@@ -2042,10 +2036,10 @@ function setupEventListeners() {
     backButtonWeekly.addEventListener('click', () => {
         weeklyView.style.display = 'none';
         mainView.style.display = 'block';
-        animateHomeCardsIn();
         // 返回主界面时显示历史按钮和语言切换按钮
         historyButton.style.display = 'flex';
         document.getElementById('languageButton').style.display = 'flex';
+        animateHomeCardsIn();
         goHome();
     });
 

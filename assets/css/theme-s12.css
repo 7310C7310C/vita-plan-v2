@@ -137,30 +137,34 @@ body.scheme-s12 .history-panel-container .song-item {
 }
 
 
-/* ---------- s12 card enter/exit (like the history drawer) ---------------- */
-body.scheme-s12 #weeklyButton {
-    transition: opacity 0.17s ease, transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-}
-
-body.scheme-s12 .categories-list {
+/* ---------- s12 home enter/exit (whole view, like the history drawer) ---- */
+body.scheme-s12 #main-view {
     transition: opacity 0.17s ease, transform 0.17s ease;
 }
 
-body.scheme-s12 #weeklyButton.cards-exiting,
-body.scheme-s12 .categories-list.cards-exiting {
+body.scheme-s12 .language-button,
+body.scheme-s12 .history-button {
+    transition: opacity 0.17s ease, transform 0.17s ease, background 0.16s ease,
+        color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body.scheme-s12.s12-home-exiting #main-view,
+body.scheme-s12.s12-home-exiting .language-button,
+body.scheme-s12.s12-home-exiting .history-button {
     opacity: 0;
     transform: translateY(8px);
     pointer-events: none;
 }
 
-@keyframes s12-cards-in {
+@keyframes s12-home-in {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-body.scheme-s12 #weeklyButton.cards-entering,
-body.scheme-s12 .categories-list.cards-entering {
-    animation: s12-cards-in 0.26s ease both;
+body.scheme-s12.s12-home-entering #main-view,
+body.scheme-s12.s12-home-entering .language-button,
+body.scheme-s12.s12-home-entering .history-button {
+    animation: s12-home-in 0.26s ease both;
 }
 
 @keyframes s12-page-in {
@@ -174,8 +178,9 @@ body.scheme-s12 #weekly-view.page-entering {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    body.scheme-s12 #weeklyButton,
-    body.scheme-s12 .categories-list,
+    body.scheme-s12 #main-view,
+    body.scheme-s12 .language-button,
+    body.scheme-s12 .history-button,
     body.scheme-s12 #category-view,
     body.scheme-s12 #weekly-view {
         transition: none !important;
