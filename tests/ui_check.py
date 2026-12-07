@@ -353,6 +353,19 @@ def scheme_checks(browser) -> None:
                     fail(f"s12 weekly view should appear after the whole home exit: {weekly}")
                 page.click('#backButtonWeekly')
                 page.wait_for_timeout(400)
+                page.evaluate("window.scrollTo(0, 300)")
+                page.wait_for_timeout(80)
+                page.evaluate("document.querySelectorAll('#categoriesContainer .category-card')[8].click()")
+                page.wait_for_timeout(60)
+                scrolled = page.evaluate("""() => ({
+                    y: window.scrollY,
+                    top: document.getElementById('main-view').getBoundingClientRect().top,
+                })""")
+                if scrolled["y"] != 300 or scrolled["top"] >= 0:
+                    fail(f"s12 exit must not jump the still-visible home to the top: {scrolled}")
+                page.wait_for_timeout(320)
+                page.click('#backButton')
+                page.wait_for_timeout(400)
         if errs:
             fail(f"s12 {width}px page errors: " + " | ".join(errs[:2]))
         ctx.close()

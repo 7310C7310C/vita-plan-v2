@@ -1298,6 +1298,7 @@ function showCategory(categoryName) {
         songsContainer.innerHTML = '';
         animateHomeCardsOut(function () {
             mainView.style.display = 'none';
+            window.scrollTo(0, 0);
             categoryView.style.display = 'block';
             animatePageIn(categoryView);
             historyButton.style.display = 'none';
@@ -1330,7 +1331,6 @@ function showCategory(categoryName) {
             subCategoryElement.addEventListener('click', () => showSubCategory(categoryName, subCat, songsBySubCategory[subCat]));
             songsContainer.appendChild(subCategoryElement);
         });
-        window.scrollTo(0, 0);
         return;
     }
     currentState.currentCategory = categoryName;
@@ -1351,12 +1351,12 @@ function showCategory(categoryName) {
     });
     animateHomeCardsOut(function () {
         mainView.style.display = 'none';
+        window.scrollTo(0, 0);
         categoryView.style.display = 'block';
         animatePageIn(categoryView);
         historyButton.style.display = 'none';
         document.getElementById('languageButton').style.display = 'none';
     });
-    window.scrollTo(0, 0);
 }
 
             // 新增函数：显示子分类下的歌曲
@@ -1420,6 +1420,7 @@ function showWeeklySongs() {
     });
     animateHomeCardsOut(function () {
         mainView.style.display = 'none';
+        window.scrollTo(0, 0);
         weeklyView.style.display = 'block';
         animatePageIn(weeklyView);
         historyButton.style.display = 'none';
