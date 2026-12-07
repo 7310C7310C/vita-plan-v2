@@ -605,11 +605,72 @@ function v2CloseViewerUI() {
     loadingIndicator.style.display = 'none';
     cancelWeeklyPreloadTimer();
 }
+let homeCardsExitTimer = 0;
+
+function s12CardAnimationEnabled() {
+    return document.body.classList.contains('scheme-s12') &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function cancelHomeCardsOut() {
+    if (homeCardsExitTimer) {
+        clearTimeout(homeCardsExitTimer);
+        homeCardsExitTimer = 0;
+    }
+    weeklyButton.classList.remove('cards-exiting');
+    categoriesContainer.classList.remove('cards-exiting');
+}
+
+function animateHomeCardsOut(done) {
+    if (!s12CardAnimationEnabled() || mainView.style.display === 'none') {
+        done();
+        return;
+    }
+    if (homeCardsExitTimer) {
+        cancelHomeCardsOut();
+        done();
+        return;
+    }
+    weeklyButton.classList.add('cards-exiting');
+    categoriesContainer.classList.add('cards-exiting');
+    homeCardsExitTimer = setTimeout(function () {
+        homeCardsExitTimer = 0;
+        done();
+        weeklyButton.classList.remove('cards-exiting');
+        categoriesContainer.classList.remove('cards-exiting');
+    }, 170);
+}
+
+function animateHomeCardsIn() {
+    if (!s12CardAnimationEnabled()) return;
+    cancelHomeCardsOut();
+    [weeklyButton, categoriesContainer].forEach(function (el) {
+        el.classList.remove('cards-entering');
+        void el.offsetWidth;
+        el.classList.add('cards-entering');
+    });
+    setTimeout(function () {
+        weeklyButton.classList.remove('cards-entering');
+        categoriesContainer.classList.remove('cards-entering');
+    }, 520);
+}
+
+function animatePageIn(el) {
+    if (!s12CardAnimationEnabled() || !el) return;
+    el.classList.remove('page-entering');
+    void el.offsetWidth;
+    el.classList.add('page-entering');
+    setTimeout(function () { el.classList.remove('page-entering'); }, 420);
+}
+
 function showHomeView() {
+    cancelHomeCardsOut();
+    var wasHidden = mainView.style.display === 'none';
     v2CloseViewerUI();
     categoryView.style.display = 'none';
     weeklyView.style.display = 'none';
     mainView.style.display = 'block';
+    if (wasHidden) animateHomeCardsIn();
     historyButton.style.display = 'flex';
     document.getElementById('languageButton').style.display = 'flex';
     if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
@@ -1241,8 +1302,11 @@ function showCategory(categoryName) {
     if (categoryName === "答唱咏（朱健仁）") {
         // 创建子分类视图
         songsContainer.innerHTML = '';
-        mainView.style.display = 'none';
-        categoryView.style.display = 'block';
+        animateHomeCardsOut(function () {
+            mainView.style.display = 'none';
+            categoryView.style.display = 'block';
+            animatePageIn(categoryView);
+        });
         categoryTitle.textContent = t(categoryName, 'categories');
         // 创建四个子分类：通用、甲年、乙年、丙年
         const subCategories = ["通用", "甲年", "乙年", "丙年"];
@@ -1291,8 +1355,11 @@ function showCategory(categoryName) {
         `);
         songsContainer.appendChild(songElement);
     });
-    mainView.style.display = 'none';
-    categoryView.style.display = 'block';
+    animateHomeCardsOut(function () {
+        mainView.style.display = 'none';
+        categoryView.style.display = 'block';
+        animatePageIn(categoryView);
+    });
     historyButton.style.display = 'none';
     document.getElementById('languageButton').style.display = 'none';
     window.scrollTo(0, 0);
@@ -1357,8 +1424,11 @@ function showWeeklySongs() {
         `);
         weeklySongsContainer.appendChild(songElement);
     });
-    mainView.style.display = 'none';
-    weeklyView.style.display = 'block';
+    animateHomeCardsOut(function () {
+        mainView.style.display = 'none';
+        weeklyView.style.display = 'block';
+        animatePageIn(weeklyView);
+    });
     historyButton.style.display = 'none';
     document.getElementById('languageButton').style.display = 'none';
     
@@ -1960,6 +2030,7 @@ function setupEventListeners() {
             // 常规返回首页行为
             categoryView.style.display = 'none';
             mainView.style.display = 'block';
+            animateHomeCardsIn();
             // 返回主界面时显示历史按钮和语言切换按钮
             historyButton.style.display = 'flex';
             document.getElementById('languageButton').style.display = 'flex';
@@ -1971,6 +2042,7 @@ function setupEventListeners() {
     backButtonWeekly.addEventListener('click', () => {
         weeklyView.style.display = 'none';
         mainView.style.display = 'block';
+        animateHomeCardsIn();
         // 返回主界面时显示历史按钮和语言切换按钮
         historyButton.style.display = 'flex';
         document.getElementById('languageButton').style.display = 'flex';

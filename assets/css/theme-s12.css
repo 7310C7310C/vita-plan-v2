@@ -135,3 +135,50 @@ body.scheme-s12 .history-panel-container .songs-list {
 body.scheme-s12 .history-panel-container .song-item {
     margin: 0;
 }
+
+
+/* ---------- s12 card enter/exit (like the history drawer) ---------------- */
+body.scheme-s12 #weeklyButton {
+    transition: opacity 0.17s ease, transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+body.scheme-s12 .categories-list {
+    transition: opacity 0.17s ease, transform 0.17s ease;
+}
+
+body.scheme-s12 #weeklyButton.cards-exiting,
+body.scheme-s12 .categories-list.cards-exiting {
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+}
+
+@keyframes s12-cards-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+body.scheme-s12 #weeklyButton.cards-entering,
+body.scheme-s12 .categories-list.cards-entering {
+    animation: s12-cards-in 0.26s ease both;
+}
+
+@keyframes s12-page-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+body.scheme-s12 #category-view.page-entering,
+body.scheme-s12 #weekly-view.page-entering {
+    animation: s12-page-in 0.22s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.scheme-s12 #weeklyButton,
+    body.scheme-s12 .categories-list,
+    body.scheme-s12 #category-view,
+    body.scheme-s12 #weekly-view {
+        transition: none !important;
+        animation: none !important;
+    }
+}

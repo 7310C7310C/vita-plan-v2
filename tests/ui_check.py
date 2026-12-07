@@ -309,6 +309,23 @@ def scheme_checks(browser) -> None:
             closed = page.evaluate("() => ({show: document.getElementById('historyPanel').classList.contains('show'), cls: document.body.className})")
             if closed["show"] or "scheme-s12" not in closed["cls"]:
                 fail(f"s12 {width}px browser back must close history panel and keep theme: {closed}")
+            if width == 1440:
+                page.locator('#categoriesContainer .category-card').first.click()
+                exiting = page.evaluate("""() => ({
+                    weekly: document.getElementById('weeklyButton').classList.contains('cards-exiting'),
+                    categories: document.querySelector('.categories-list').classList.contains('cards-exiting'),
+                })""")
+                if not exiting["weekly"] or not exiting["categories"]:
+                    fail(f"s12 category navigation needs a card exit animation: {exiting}")
+                page.wait_for_timeout(360)
+                nav = page.evaluate("""() => ({
+                    main: getComputedStyle(document.getElementById('main-view')).display,
+                    category: getComputedStyle(document.getElementById('category-view')).display,
+                })""")
+                if nav["main"] != "none" or nav["category"] != "block":
+                    fail(f"s12 category view should appear after the card exit: {nav}")
+                page.click('#backButton')
+                page.wait_for_timeout(500)
         if errs:
             fail(f"s12 {width}px page errors: " + " | ".join(errs[:2]))
         ctx.close()
@@ -319,7 +336,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207070000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207080000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
