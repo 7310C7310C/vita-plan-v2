@@ -170,8 +170,8 @@ def theme_checks(browser) -> None:
         fail(f"default: theme class leaked: {page.evaluate('document.body.className')}")
     if page.evaluate("() => getComputedStyle(document.body).backgroundImage") != "none":
         fail("default: theme background leaked")
-    if page.evaluate("() => [...document.styleSheets].some(s => (s.href || '').includes('theme-s12.css'))"):
-        fail("default: theme-s12.css must not load")
+    if page.evaluate("() => getComputedStyle(document.body).backgroundColor") != "rgb(245, 241, 232)":
+        fail("default: body background is not the original paper color")
     ctx.close()
 
     # 旧主题/旧方案链接不再保留，直接回落默认
