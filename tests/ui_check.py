@@ -376,7 +376,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208154500">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208161000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -557,18 +557,40 @@ def s12_surface_checks(browser) -> None:
     require_card(page, '#languageButton', 'language button')
     require_card(page, '#historyButton', 'history button')
     require_card(page, '#historyPanelClose', 'history close')
-    control_tone = page.evaluate("""() => {
+    page.mouse.move(700, 700)
+    page.wait_for_timeout(250)
+    control_tones = page.evaluate("""() => {
         const c = (sel) => getComputedStyle(document.querySelector(sel));
-        return {
-            color: c('#languageButton').color,
-            bg: c('#languageButton').backgroundImage,
-            backBg: c('#backButton').backgroundImage,
-        };
+        const back = c('#backButton');
+        return ['#languageButton', '#historyButton', '#historyPanelClose'].map((sel) => {
+            const s = c(sel);
+            return {
+                sel,
+                color: s.color,
+                bg: s.backgroundImage,
+                bgColor: s.backgroundColor,
+                borderColor: s.borderTopColor,
+                borderWidth: s.borderTopWidth,
+                shadow: s.boxShadow,
+                backColor: back.color,
+                backBg: back.backgroundImage,
+                backBgColor: back.backgroundColor,
+                backBorder: back.borderTopColor,
+            };
+        });
     }""")
-    if control_tone["color"] != "rgb(90, 74, 58)":
-        fail(f"s12 round controls must use the light paper ink color: {control_tone}")
-    if control_tone["bg"] == control_tone["backBg"]:
-        fail(f"s12 round controls need a slightly different paper tone from the back button: {control_tone}")
+    for tone in control_tones:
+        if tone["color"] != tone["backColor"]:
+            fail(f"s12 round control ink must match the back button: {tone}")
+        if tone["bg"] != tone["backBg"] or tone["bgColor"] != tone["backBgColor"]:
+            fail(f"s12 round control paper must match the back button: {tone}")
+        if tone["borderWidth"] != "1px" or tone["borderColor"] != tone["backBorder"]:
+            fail(f"s12 round control border must match the back button: {tone}")
+        # 旧样式：外阴影硬底边 rgb(212,200,184) 0 1px 0 + 8px 大偏移阴影
+        if "8px" in tone["shadow"] or "rgb(212, 200, 184) 0px 1px 0px" in tone["shadow"]:
+            fail(f"s12 round control shadow must stay tight and round: {tone}")
+        if "0px 1px 3px" not in tone["shadow"]:
+            fail(f"s12 round control needs the tightened soft shadow: {tone}")
     panel = page.evaluate("""() => {
         const s = getComputedStyle(document.getElementById('historyPanel'));
         return {shadow: s.boxShadow, borderLeft: s.borderLeftWidth, bg: s.backgroundImage};

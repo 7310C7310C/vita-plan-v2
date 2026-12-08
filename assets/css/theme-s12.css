@@ -105,25 +105,26 @@ body.scheme-s12 .back-button:active {
 body.scheme-s12 .language-button,
 body.scheme-s12 .history-button,
 body.scheme-s12 .history-panel-close {
-    border: 1px solid #cfc1ae;
-    background-color: #e2d6c5;
-    background-image: linear-gradient(180deg, #ede3d5 0%, #e2d6c5 100%);
+    border: 1px solid #d4c8b8;
+    background-color: #e8dfd3;
+    background-image: linear-gradient(180deg, #efe6da 0%, #e8dfd3 100%);
     color: #5a4a3a;
-    box-shadow: 0 1px 0 #cfc1ae, 0 3px 8px rgba(90, 74, 58, 0.08), inset 0 1px 0 rgba(250, 246, 239, 0.66);
+    /* 小圆形只用收紧的软阴影，避免大偏移阴影把圆看成椭圆 */
+    box-shadow: 0 1px 3px rgba(90, 74, 58, 0.13), inset 0 1px 0 rgba(250, 246, 239, 0.70);
     transition: transform 0.16s ease, box-shadow 0.16s ease, background-image 0.16s ease;
 }
 body.scheme-s12 .language-button:hover,
 body.scheme-s12 .history-button:hover,
 body.scheme-s12 .history-panel-close:hover {
-    background-image: linear-gradient(180deg, #e6dac9 0%, #d9cbb8 100%);
+    background-image: linear-gradient(180deg, #eadfd1 0%, #dfd2c0 100%);
     transform: translateY(-1px);
-    box-shadow: 0 2px 0 #cfc1ae, 0 7px 15px rgba(90, 74, 58, 0.12), inset 0 1px 0 rgba(250, 246, 239, 0.74);
+    box-shadow: 0 2px 5px rgba(90, 74, 58, 0.17), inset 0 1px 0 rgba(250, 246, 239, 0.76);
 }
 body.scheme-s12 .language-button:active,
 body.scheme-s12 .history-button:active,
 body.scheme-s12 .history-panel-close:active {
     transform: translateY(1px);
-    box-shadow: 0 1px 0 #cfc1ae, 0 3px 6px rgba(90, 74, 58, 0.09), inset 0 1px 3px rgba(90, 74, 58, 0.07);
+    box-shadow: inset 0 1px 3px rgba(90, 74, 58, 0.14);
 }
 body.scheme-s12 #category-view .songs-list,
 body.scheme-s12 #weekly-view .songs-list,
