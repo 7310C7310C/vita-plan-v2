@@ -376,7 +376,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208140000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208144000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -554,12 +554,28 @@ def s12_surface_checks(browser) -> None:
     }""")
     page.click('#historyButton')
     page.wait_for_timeout(300)
+    require_card(page, '#languageButton', 'language button')
+    require_card(page, '#historyButton', 'history button')
+    require_card(page, '#historyPanelClose', 'history close')
+    panel = page.evaluate("""() => {
+        const s = getComputedStyle(document.getElementById('historyPanel'));
+        return {shadow: s.boxShadow, borderLeft: s.borderLeftWidth, bg: s.backgroundImage};
+    }""")
+    if panel["shadow"] == "none" or panel["borderLeft"] != "1px" or panel["bg"] == "none":
+        fail(f"s12 history panel needs a paper-card edge: {panel}")
     require_card(page, '#recentlyViewedList .song-item', 'history song')
     page.click('#favoritesTab')
     page.wait_for_timeout(200)
     require_card(page, '#favoritesList .song-item', 'favorite song')
     page.click('#historyPanelClose')
     page.wait_for_timeout(250)
+    closed_panel = page.evaluate("""() => {
+        const p = document.getElementById('historyPanel');
+        const s = getComputedStyle(p);
+        return {show: p.classList.contains('show'), shadow: s.boxShadow};
+    }""")
+    if closed_panel["show"] or closed_panel["shadow"] != "none":
+        fail(f"s12 closed history panel must not cast shadow into the page: {closed_panel}")
 
     page.locator('#categoriesContainer .category-card', has_text='答唱咏').first.click()
     page.wait_for_timeout(700)
@@ -615,6 +631,17 @@ def s12_surface_checks(browser) -> None:
     if not fit or fit["left"] < 0 or fit["right"] > fit["width"] or fit["overflow"] != 0:
         fail(f"s12 390px modal must fit without overflow: {fit}")
     dismiss_version_modal(page)
+    page.click('#historyButton')
+    page.wait_for_timeout(300)
+    page.click('#historyPanelClose')
+    page.wait_for_timeout(350)
+    closed_panel = page.evaluate("""() => {
+        const p = document.getElementById('historyPanel');
+        const s = getComputedStyle(p);
+        return {show: p.classList.contains('show'), shadow: s.boxShadow};
+    }""")
+    if closed_panel["show"] or closed_panel["shadow"] != "none":
+        fail(f"s12 390px closed history panel must not cast shadow: {closed_panel}")
     page.locator('#categoriesContainer .category-card:not(#weeklyButton)').first.click()
     page.wait_for_timeout(700)
     require_card(page, '#songsContainer .song-item', '390px song')
