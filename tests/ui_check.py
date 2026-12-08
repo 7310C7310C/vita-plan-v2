@@ -164,6 +164,26 @@ def theme_checks(browser) -> None:
     page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
+    loading_cover = page.evaluate("""() => {
+        const b = document.getElementById('historyButton');
+        const o = document.getElementById('loadingOverlay');
+        const i = document.getElementById('loadingIndicator');
+        const oldO = o.style.display, oldI = i.style.display;
+        o.style.display = 'block';
+        i.style.display = 'block';
+        const r = b.getBoundingClientRect();
+        const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const out = {
+            id: el && el.id,
+            overlayZ: getComputedStyle(o).zIndex,
+            buttonZ: getComputedStyle(b).zIndex,
+        };
+        o.style.display = oldO;
+        i.style.display = oldI;
+        return out;
+    }""")
+    if loading_cover["id"] != "loadingOverlay":
+        fail(f"loading overlay must cover the fixed history button: {loading_cover}")
     if page.evaluate("() => document.body.dataset.siteTheme") != "default":
         fail("default: data-site-theme not applied")
     if page.evaluate("() => document.body.className.trim() != ''"):
@@ -1438,22 +1458,54 @@ def main() -> int:
                     }""")
                     if pf["d"] != "block" or pf["l"] < 1.2 or pf["l"] > 1.4 or pf["r"] > 0.5:
                         fail(f"playing frame must hug barlines (left~1.3, right~0): {pf}")
-                    frame.locator('body').evaluate("""() => new Promise(resolve => {
-                      const el = document.querySelector('.bar[data-bar="15"]');
-                      const ok = () => getComputedStyle(el, '::after').backgroundImage.includes('linear-gradient')
-                          ? resolve() : requestAnimationFrame(ok);
-                      ok();
-                      setTimeout(resolve, 1500);
+                    # 播放器会因 ResizeObserver / fonts.ready 延迟重渲染；若读到旧 DOM
+                    # 节点，getComputedStyle 会返回空串，误报小节线丢失。等到节点已连接
+                    # 且样式已计算再取快照。
+                    eb16 = frame.locator('body').evaluate("""() => new Promise(resolve => {
+                      const deadline = performance.now() + 3000;
+                      const tick = () => {
+                        const el = document.querySelector('.bar[data-bar="15"]');
+                        if (el && el.isConnected) {
+                          const after = getComputedStyle(el, '::after');
+                          if (el.isConnected && after.backgroundImage.includes('linear-gradient')) {
+                            resolve({cls: el.className, bg: after.backgroundImage});
+                            return;
+                          }
+                        }
+                        if (performance.now() >= deadline) { resolve(null); return; }
+                        requestAnimationFrame(tick);
+                      };
+                      tick();
                     })""")
-                    eb16 = frame.locator('.bar[data-bar="15"]').evaluate("el=>({cls:el.className,bg:getComputedStyle(el,'::after').backgroundImage})")
-                    if "endbar-thin-thick" not in eb16["cls"] or "linear-gradient" not in eb16["bg"]:
+                    if not eb16:
+                        fail("jt017 bar16 endbar thinThick timed out")
+                    elif "endbar-thin-thick" not in eb16["cls"] or "linear-gradient" not in eb16["bg"]:
                         fail(f"jt017 bar16 endbar thinThick missing: {eb16}")
-                    eb32 = frame.locator('.bar[data-bar="31"]').evaluate("el=>({cls:el.className,bg:getComputedStyle(el,'::after').backgroundImage,bc:getComputedStyle(el,'::after').backgroundColor,bgi:getComputedStyle(el).backgroundImage})")
-                    if "endbar-double-thin" not in eb32["cls"] or "final" in eb32["cls"].split():
+                    eb32 = frame.locator('body').evaluate("""() => new Promise(resolve => {
+                      const deadline = performance.now() + 3000;
+                      const tick = () => {
+                        const el = document.querySelector('.bar[data-bar="31"]');
+                        if (el && el.isConnected) {
+                          const self = getComputedStyle(el);
+                          const after = getComputedStyle(el, '::after');
+                          if (el.isConnected && self.backgroundImage && after.backgroundColor) {
+                            resolve({cls: el.className, bg: after.backgroundImage,
+                                     bc: after.backgroundColor, bgi: self.backgroundImage});
+                            return;
+                          }
+                        }
+                        if (performance.now() >= deadline) { resolve(null); return; }
+                        requestAnimationFrame(tick);
+                      };
+                      tick();
+                    })""")
+                    if not eb32:
+                        fail("jt017 bar32 barline snapshot timed out")
+                    elif "endbar-double-thin" not in eb32["cls"] or "final" in eb32["cls"].split():
                         fail(f"jt017 bar32 endbar doubleThin/final wrong: {eb32}")
-                    if eb32["bc"] in ("rgba(0, 0, 0, 0)", "transparent"):
+                    elif eb32["bc"] in ("rgba(0, 0, 0, 0)", "transparent"):
                         fail(f"jt017 bar32 double-thin inner line missing: {eb32}")
-                    if eb32["bgi"].count("linear-gradient") < 2:
+                    elif eb32["bgi"].count("linear-gradient") < 2:
                         fail(f"jt017 bar32 lost its right thin barline: {eb32}")
                     capo_val = page.locator("#v2Capo").input_value() if page.locator("#v2Capo").count() else "0"
                     if capo_val != "0":
