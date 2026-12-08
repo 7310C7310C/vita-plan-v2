@@ -471,6 +471,127 @@ def scheme_checks(browser) -> None:
     ctx.close()
 
 
+def s12_surface_checks(browser) -> None:
+    """s12: version modal and list rows use the same paper-card depth."""
+    def card_style(page, selector):
+        return page.evaluate("""(sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            const s = getComputedStyle(el);
+            return {
+                shadow: s.boxShadow,
+                border: s.borderTopWidth,
+                radius: s.borderRadius,
+                bg: s.backgroundImage,
+            };
+        }""", selector)
+
+    def require_card(page, selector, label):
+        got = card_style(page, selector)
+        if not got:
+            fail(f"s12 card check: {label} item missing ({selector})")
+            return
+        if got["shadow"] == "none" or got["border"] != "1px" or got["bg"] == "none":
+            fail(f"s12 card check: {label} still flat: {got}")
+
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs: list[str] = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+
+    modal = page.evaluate("""() => {
+        const card = document.querySelector('#version-modal .version-modal-card');
+        const primary = document.querySelector('#modalVersionBtnList .primary-version-btn');
+        if (!card || !primary) return null;
+        const c = getComputedStyle(card);
+        const p = getComputedStyle(primary);
+        const r = card.getBoundingClientRect();
+        return {
+            display: getComputedStyle(document.getElementById('version-modal')).display,
+            radius: c.borderRadius,
+            shadow: c.boxShadow,
+            border: c.borderTopWidth,
+            left: r.left,
+            right: r.right,
+            width: innerWidth,
+            primaryRadius: p.borderRadius,
+            primaryShadow: p.boxShadow,
+        };
+    }""")
+    if not modal:
+        fail("s12 modal: paper card markup missing")
+    else:
+        if modal["display"] != "flex":
+            fail(f"s12 modal: should be visible on home: {modal['display']}")
+        if modal["radius"] != "32px" or modal["border"] != "1px" or modal["shadow"] == "none":
+            fail(f"s12 modal: paper-card depth missing: {modal}")
+        if modal["primaryRadius"] != "999px" or modal["primaryShadow"] == "none":
+            fail(f"s12 modal: primary version button must be a raised pill: {modal}")
+        if modal["left"] < 0 or modal["right"] > modal["width"]:
+            fail(f"s12 modal: card overflows the viewport: {modal}")
+    dismiss_version_modal(page)
+
+    page.locator('#categoriesContainer .category-card:not(#weeklyButton)').first.click()
+    page.wait_for_timeout(700)
+    require_card(page, '#songsContainer .song-item', 'category song')
+    page.click('#backButton')
+    page.wait_for_timeout(700)
+
+    page.click('#weeklyButton')
+    page.wait_for_timeout(700)
+    require_card(page, '#weekly-view .song-item', 'weekly song')
+    page.click('#backButtonWeekly')
+    page.wait_for_timeout(700)
+
+    page.evaluate("""() => {
+        const item = {id: '001', title: '垂怜曲', category: '垂怜曲', timestamp: Date.now()};
+        localStorage.setItem('fhj_recently_viewed', JSON.stringify({items: [item], maxItems: 10}));
+        localStorage.setItem('fhj_favorites', JSON.stringify({items: [item]}));
+        renderRecentlyViewed();
+        renderFavorites();
+    }""")
+    page.click('#historyButton')
+    page.wait_for_timeout(300)
+    require_card(page, '#recentlyViewedList .song-item', 'history song')
+    page.click('#favoritesTab')
+    page.wait_for_timeout(200)
+    require_card(page, '#favoritesList .song-item', 'favorite song')
+    page.click('#historyPanelClose')
+    page.wait_for_timeout(250)
+
+    page.locator('#categoriesContainer .category-card', has_text='答唱咏').first.click()
+    page.wait_for_timeout(700)
+    require_card(page, '#songsContainer .category-card', 'subcategory')
+    if errs:
+        fail("s12 surface page errors: " + " | ".join(errs[:2]))
+    ctx.close()
+
+    # 390px：弹窗不溢出，卡片仍有轻量立体感
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                              has_touch=True, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    fit = page.evaluate("""() => {
+        const card = document.querySelector('#version-modal .version-modal-card');
+        if (!card) return null;
+        const r = card.getBoundingClientRect();
+        return {
+            left: r.left, right: r.right, width: innerWidth,
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+    }""")
+    if not fit or fit["left"] < 0 or fit["right"] > fit["width"] or fit["overflow"] != 0:
+        fail(f"s12 390px modal must fit without overflow: {fit}")
+    dismiss_version_modal(page)
+    page.locator('#categoriesContainer .category-card:not(#weeklyButton)').first.click()
+    page.wait_for_timeout(700)
+    require_card(page, '#songsContainer .song-item', '390px song')
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox"])
@@ -1761,6 +1882,7 @@ def main() -> int:
         # 杂志主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
         theme_checks(browser)
         scheme_checks(browser)
+        s12_surface_checks(browser)
 
         browser.close()
 

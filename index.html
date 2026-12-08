@@ -40,9 +40,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>复活计划乐队</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261207145841">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261208125500">
     <link rel="stylesheet" href="assets/css/v2-ui.css?v=26">
-    <script>(function(){var q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='s12'){document.write('<link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207090000">');}})();</script>
+    <script>(function(){var q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='s12'){document.write('<link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208125500">');}})();</script>
     <style>
         #loadingOverlay {
             display: block;
@@ -63,7 +63,7 @@
             text-align: center;
         }
     </style>
-    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207090000">
+    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208125500">
 </head>
 <body class="scheme-theme scheme-s12">
     <script>/* 首屏主题：URL 预览参数先落到 body，避免等 songs.json 后闪一下默认主题 */
@@ -343,10 +343,10 @@
         <div>加载中……</div>
     </div>
 
-    <div id="version-modal" style="display:none;position:fixed;z-index:2000;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.45);justify-content:center;align-items:center;">
-      <div style="background:#fffbe9;padding:32px 28px 24px 28px;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,0.13);min-width:260px;text-align:center;">
-        <h2 id="modalVersionTitle" style="color:#8c6a4d;font-size:1.3rem;margin-bottom:18px;">请选择优先显示版本</h2>
-        <div id="modalVersionBtnList" style="display:flex;flex-direction:column;gap:14px;margin-bottom:10px;"></div>
+    <div id="version-modal">
+      <div class="version-modal-card">
+        <h2 id="modalVersionTitle" class="version-modal-title">请选择优先显示版本</h2>
+        <div id="modalVersionBtnList"></div>
       </div>
     </div>
     <script src="data/v2-scores.js?v=7"></script>
