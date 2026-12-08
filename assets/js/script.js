@@ -670,6 +670,9 @@ function showHomeView() {
     if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
     currentState.openedFrom = null;
     currentState.isSearchActive = false;
+    currentState.isSubCategoryView = false;
+    currentState.parentCategory = null;
+    currentState.currentSubCategory = null;
     document.title = '复活计划乐队';
     restoreViewerScroll();
 }
@@ -1285,12 +1288,16 @@ function renderVersionPreference() {
 }
 
 // 修改showCategory函数，添加"答唱咏（朱健仁）"的子分类处理
-function showCategory(categoryName) {
+function showCategory(categoryName, skipHistoryPush) {
     const category = songsData.categories[categoryName];
     if (!category) return;
-    if (window.VP2UI && VP2UI.routeForCategory && !v2SyncingFromUrl) {
+    /* 子分类返回父分类时 URL 未变，不能再 push 一条相同记录；否则下一次返回会退回复分类页 */
+    if (window.VP2UI && VP2UI.routeForCategory && !v2SyncingFromUrl && !skipHistoryPush) {
         try { v2Push(VP2UI.routeForCategory(categoryName), 'category'); } catch (e) {}
     }
+    currentState.isSubCategoryView = false;
+    currentState.parentCategory = null;
+    currentState.currentSubCategory = null;
 
     // 对"答唱咏（朱健仁）"卡片进行特殊处理
     if (categoryName === "答唱咏（朱健仁）") {
@@ -2018,9 +2025,9 @@ function setupEventListeners() {
     backButton.addEventListener('click', () => {
         // 检查是否在子分类视图
         if (currentState.isSubCategoryView) {
-            // 返回上级分类，而不是返回首页
-            currentState.isSubCategoryView = false;
-            showCategory(currentState.parentCategory);
+            // 返回上级分类，而不是返回首页；URL 未变，不能再 push 历史记录
+            const parentCategory = currentState.parentCategory;
+            showCategory(parentCategory, true);
         } else {
             // 常规返回首页行为
             categoryView.style.display = 'none';

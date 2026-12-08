@@ -376,7 +376,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261207090000">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208140000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -564,6 +564,35 @@ def s12_surface_checks(browser) -> None:
     page.locator('#categoriesContainer .category-card', has_text='答唱咏').first.click()
     page.wait_for_timeout(700)
     require_card(page, '#songsContainer .category-card', 'subcategory')
+    require_card(page, '#backButton', 'back button')
+
+    # 子分类 → 父分类 → 首页：返回不能重复 push 同一分类历史，
+    # 否则第二次返回会 history.back 到重复项、闪回答唱咏。
+    cat_path = page.evaluate("() => location.pathname")
+    page.locator('#songsContainer .category-card', has_text='通用').first.click()
+    page.wait_for_timeout(300)
+    page.click('#backButton')
+    page.wait_for_timeout(700)
+    mid = page.evaluate("""() => ({
+        path: location.pathname,
+        depth: history.state && history.state.depth,
+        sub: currentState.isSubCategoryView,
+        cat: getComputedStyle(document.getElementById('category-view')).display,
+        main: getComputedStyle(document.getElementById('main-view')).display,
+    })""")
+    if mid["path"] != cat_path or mid["depth"] != 1 or mid["sub"] or mid["cat"] != "block" or mid["main"] != "none":
+        fail(f"subcategory back must return to parent without a duplicate history entry: {mid}")
+    page.click('#backButton')
+    page.wait_for_timeout(1000)
+    final = page.evaluate("""() => ({
+        path: location.pathname,
+        depth: history.state && history.state.depth,
+        sub: currentState.isSubCategoryView,
+        cat: getComputedStyle(document.getElementById('category-view')).display,
+        main: getComputedStyle(document.getElementById('main-view')).display,
+    })""")
+    if final["path"] != "/" or final["depth"] not in (None, 0) or final["sub"] or final["cat"] != "none" or final["main"] != "block":
+        fail(f"second back from subcategory must reach home: {final}")
     if errs:
         fail("s12 surface page errors: " + " | ".join(errs[:2]))
     ctx.close()
