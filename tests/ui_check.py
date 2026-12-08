@@ -376,7 +376,7 @@ def scheme_checks(browser) -> None:
     index_path = Path(__file__).resolve().parent.parent / "index.html"
     published_html = index_path.read_text(encoding="utf-8").replace(
         "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208183500">\n</head>', 1)
+        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208191000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -588,8 +588,7 @@ def s12_surface_checks(browser) -> None:
     if control_tones[0]["historySvgStroke"] != control_tones[0]["titleColor"]:
         fail(f"s12 history svg icon must follow the main title color: {control_tones[0]}")
     for tone in control_tones:
-        ink = tone["titleColor"] if tone["sel"] in ("#languageButton", "#historyButton") else tone["backColor"]
-        if tone["color"] != ink:
+        if tone["color"] != tone["titleColor"]:
             fail(f"s12 round control ink mismatch: {tone}")
         if tone["bg"] != tone["backBg"] or tone["bgColor"] != tone["backBgColor"]:
             fail(f"s12 round control paper must match the back button: {tone}")
