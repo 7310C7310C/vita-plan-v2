@@ -455,6 +455,19 @@ body.christmas-theme .snowflake {
 /* 主界面样式 */
 #main-view {
     display: block;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* 中/英切换：内容淡出 170ms → 换文案 → 淡入；固定按钮不参与，避免整页闪动 */
+body.lang-switching #main-view {
+    opacity: 0;
+    transform: translateY(4px);
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #main-view { transition: none; }
+    body.lang-switching #main-view { transform: none; }
 }
 
 .main-title {

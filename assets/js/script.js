@@ -987,17 +987,35 @@ function initLanguage() {
     applyTranslations();
 }
 
-// 切换语言
+// 切换语言：先让主内容淡出，再换文案淡入；固定按钮保持稳定
+let languageSwitchTimer = 0;
 function toggleLanguage() {
-    currentLanguage = currentLanguage === 'zh' ? 'en' : 'zh';
-    localStorage.setItem('fhj_language', currentLanguage);
-    applyTranslations();
-    
-    // 重新渲染分类列表以更新"首歌曲"/"songs"显示
-    renderCategories();
-
-    // 通知离线歌谱区更新文字
-    document.dispatchEvent(new CustomEvent('languagechange'));
+    if (languageSwitchTimer) return;
+    const commit = () => {
+        currentLanguage = currentLanguage === 'zh' ? 'en' : 'zh';
+        localStorage.setItem('fhj_language', currentLanguage);
+        applyTranslations();
+        // 重新渲染分类列表以更新"首歌曲"/"songs"显示
+        renderCategories();
+        // 通知离线歌谱区更新文字
+        document.dispatchEvent(new CustomEvent('languagechange'));
+    };
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+        commit();
+        return;
+    }
+    document.body.classList.add('lang-switching');
+    languageSwitchTimer = setTimeout(() => {
+        try {
+            commit();
+        } finally {
+            requestAnimationFrame(() => {
+                document.body.classList.remove('lang-switching');
+                languageSwitchTimer = 0;
+            });
+        }
+    }, 170);
 }
 
 // 获取翻译

@@ -184,6 +184,26 @@ def theme_checks(browser) -> None:
     }""")
     if loading_cover["id"] != "loadingOverlay":
         fail(f"loading overlay must cover the fixed history button: {loading_cover}")
+    lang_mid = page.evaluate("""() => {
+        document.getElementById('languageButton').click();
+        return {switching: document.body.classList.contains('lang-switching')};
+    }""")
+    if not lang_mid["switching"]:
+        fail("language switch must fade the main view before swapping text")
+    page.wait_for_function("() => !document.body.classList.contains('lang-switching')", timeout=3000)
+    lang_en = page.evaluate("() => ({title: document.querySelector('.main-title').textContent.trim()})")
+    if lang_en["title"] != "Vita Plan":
+        fail(f"language switch to English failed: {lang_en}")
+    lang_back = page.evaluate("""() => {
+        document.getElementById('languageButton').click();
+        return {switching: document.body.classList.contains('lang-switching')};
+    }""")
+    if not lang_back["switching"]:
+        fail("language switch back must also fade")
+    page.wait_for_function("() => !document.body.classList.contains('lang-switching')", timeout=3000)
+    lang_zh = page.evaluate("() => ({title: document.querySelector('.main-title').textContent.trim()})")
+    if lang_zh["title"] != "复活计划乐队":
+        fail(f"language switch back to Chinese failed: {lang_zh}")
     if page.evaluate("() => document.body.dataset.siteTheme") != "default":
         fail("default: data-site-theme not applied")
     if page.evaluate("() => document.body.className.trim() != ''"):
