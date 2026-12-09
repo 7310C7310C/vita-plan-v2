@@ -883,17 +883,14 @@ def main() -> int:
         prepared = page2.evaluate(
             """() => {
                 const staticLink = '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=1">';
-                const script = '<script>document.write(' + String.fromCharCode(39) + '<link rel="stylesheet" href="assets/css/theme-s12.css?v=0">' + String.fromCharCode(39) + ')</script>';
-                const src = '<!DOCTYPE html><html><head>' + String.fromCharCode(10) + staticLink + String.fromCharCode(10) + script + String.fromCharCode(10) + '</head><body class="scheme-theme scheme-s12"></body></html>';
+                const src = '<!DOCTYPE html><html><head>' + String.fromCharCode(10) + staticLink + String.fromCharCode(10) + '</head><body class="scheme-theme scheme-s12"></body></html>';
                 return {def: prepareIndexTheme(src, 'default', '9'), s12: prepareIndexTheme(src, 's12', '9')};
             }"""
         )
-        check('theme-s12.css?v=1' not in prepared["def"],
-              f"default publish must remove the static s12 link: {prepared['def']}")
-        check('document.write' in prepared["def"] and 'theme-s12.css?v=0' in prepared["def"],
-              f"link cleanup must not break the inline loader script: {prepared['def']}")
-        check(prepared["s12"].count('theme-s12.css?v=9') == 1 and 'document.write' in prepared["s12"],
-              f"s12 publish must insert one static link without touching the inline script: {prepared['s12']}")
+        check(prepared["def"].count('theme-s12.css?v=9') == 1 and 'theme-s12.css?v=1' not in prepared["def"],
+              f"default publish must keep exactly one fresh s12 link: {prepared['def']}")
+        check(prepared["s12"].count('theme-s12.css?v=9') == 1 and 'theme-s12.css?v=1' not in prepared["s12"],
+              f"s12 publish must keep exactly one fresh s12 link: {prepared['s12']}")
 
         page2.evaluate(
             """() => {

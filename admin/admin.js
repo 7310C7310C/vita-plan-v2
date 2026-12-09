@@ -386,11 +386,11 @@ function stripThemeCssLinks(html) {
 }
 
 function prepareIndexTheme(html, theme, version) {
+    /* theme-s12.css 始终加载：规则都由 body class 限定，这样任何已发布主题下
+       ?theme=s12 预览都还能用；不必再靠 document.write 条件补 CSS。 */
     let out = stripThemeCssLinks(html);
-    if (theme === 's12') {
-        out = out.replace(/<\/head>/i,
-            `    <link rel="stylesheet" href="assets/css/theme-s12.css?v=${version}">\n</head>`);
-    }
+    out = out.replace(/<\/head>/i,
+        `    <link rel="stylesheet" href="assets/css/theme-s12.css?v=${version}">\n</head>`);
     return out;
 }
 

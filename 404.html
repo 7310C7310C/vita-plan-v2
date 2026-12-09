@@ -3,80 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <base href="/">
-    <script>/* 关闭自动缓存：清掉旧 Service Worker 与本站 CacheStorage，曲目数据每次走网络。
-       只处理本应用前缀，避免影响 /piano 等其它应用的缓存。 */
-    (function(){
-      function purgeCaches(){
-        if(!('caches' in window))return Promise.resolve();
-        var prefixes=['vita-plan-assets-','v2-shell-','v2-json-','v2-img-'];
-        return caches.keys().then(function(ks){
-          return Promise.all(ks.filter(function(k){
-            return prefixes.some(function(p){return k.indexOf(p)===0;});
-          }).map(function(k){return caches.delete(k);}));
-        }).catch(function(){});
-      }
-      function unregisterWorkers(){
-        if(!('serviceWorker' in navigator))return Promise.resolve();
-        return navigator.serviceWorker.getRegistrations().then(function(rs){
-          return Promise.all(rs.filter(function(r){
-            var u=(r.active||r.installing||r.waiting||{}).scriptURL||'';
-            return /\/sw(?:-v2)?\.js$/.test(u);
-          }).map(function(r){return r.unregister().catch(function(){});}));
-        }).catch(function(){});
-      }
-      function dropV1DB(){
-        try{
-          if(!('indexedDB' in window))return;
-          var FLAG='vp-sw-v1-purged';
-          if(sessionStorage.getItem(FLAG))return;
-          sessionStorage.setItem(FLAG,'1');
-          var req=indexedDB.deleteDatabase('vita_plan_offline');
-          req.onblocked=function(){};
-        }catch(e){}
-      }
-      dropV1DB();
-      window.__vpCachePurge=Promise.all([purgeCaches(),unregisterWorkers()]);
-    })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>复活计划乐队</title>
+    <script src="assets/js/boot-cache.js?v=20261209110000"></script>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261209085000">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261209110000">
     <link rel="stylesheet" href="assets/css/v2-ui.css?v=26">
-    <script>(function(){var q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();if(q==='s12'){document.write('<link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208191000">');}})();</script>
-    <style>
-        #loadingOverlay {
-            display: block;
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.7);
-            z-index: 200;
-        }
-        #loadingIndicator {
-            display: block;
-            position: fixed;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            color: white;
-            font-size: 1.2rem;
-            z-index: 201;
-            text-align: center;
-        }
-    </style>
     <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208191000">
 </head>
 <body class="scheme-theme scheme-s12">
-    <script>/* 首屏主题：URL 预览参数先落到 body，避免等 songs.json 后闪一下默认主题 */
-    (function(){var q=(new URLSearchParams(location.search).get('theme')||'').toLowerCase();
-      var b=document.body;var publishedS12=b.classList.contains('scheme-s12');
-      for(var i=1;i<=20;i++)b.classList.remove('scheme-s'+i);
-      b.classList.remove('scheme-theme','magazine-theme','warm-theme','serene-theme','editorial-theme','amber-theme','qinglan-theme');
-      if(q==='s12'){b.classList.remove('christmas-theme');b.classList.add('scheme-theme','scheme-s12');b.dataset.siteTheme='scheme';return;}
-      if(!q&&publishedS12){b.classList.add('scheme-theme','scheme-s12');b.dataset.siteTheme='scheme';return;}
-      var t=(q==='1'||q==='christmas')?'christmas':((q==='0'||q==='default'||q==='off')?'default':'');
-      if(!t)return;
-      b.classList.toggle('christmas-theme',t==='christmas');
-      b.dataset.siteTheme=t;})();</script>
+    <script src="assets/js/boot-theme.js?v=20261209110000"></script>
     <div class="toast-container" id="toastContainer"></div>
     <!-- 主界面 -->
     <div id="main-view" class="container">
@@ -110,7 +46,7 @@
         </div>
         
         <a class="category-card" id="weeklyButton" href="/weekly">
-            <h2 style="margin: 0;">本周歌曲</h2>
+            <h2>本周歌曲</h2>
             <div class="update-date" id="weeklyButtonDate"></div>
         </a>
         
@@ -261,8 +197,8 @@
                 <div class="viewer-content" id="viewerContent">
             <div class="sheet-container">
                 <img id="sheet-image" class="sheet-image" src="" alt="乐谱">
-                <canvas id="doodle-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;display:none;z-index:10;"></canvas>
-                <canvas id="doodle-preview-canvas" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:11;"></canvas>
+                <canvas id="doodle-canvas"></canvas>
+                <canvas id="doodle-preview-canvas"></canvas>
             </div>
             <iframe id="v2Frame" class="v2-frame" title="v2 score"></iframe>
         </div>
@@ -286,18 +222,18 @@
             </div>
             
             <!-- 标注（JSON 谱）/ 涂改（图片谱） -->
-            <button class="doodle-btn v2-bar-btn" id="v2AnnotBarBtn" style="margin-left:10px;">标注</button>
-            <button class="doodle-btn" id="doodleEnterBtn" style="margin-left:10px;">涂改</button>
-            <button class="doodle-btn" id="doodleExitBtn" style="display:none;margin-left:10px;opacity:0.9;">保存涂改</button>
-            <button class="doodle-btn" id="doodleClearBtn" style="display:none;margin-left:5px;opacity:0.9;">清空涂改</button>
-            <button class="doodle-btn" id="doodleEraserBtn" style="display:none;margin-left:5px;opacity:0.9;">橡皮擦</button>
-            <button class="doodle-btn" id="doodleUndoBtn" style="display:none;margin-left:5px;" title="撤回">
+            <button class="doodle-btn v2-bar-btn" id="v2AnnotBarBtn">标注</button>
+            <button class="doodle-btn" id="doodleEnterBtn">涂改</button>
+            <button class="doodle-btn" id="doodleExitBtn">保存涂改</button>
+            <button class="doodle-btn" id="doodleClearBtn">清空涂改</button>
+            <button class="doodle-btn" id="doodleEraserBtn">橡皮擦</button>
+            <button class="doodle-btn" id="doodleUndoBtn" title="撤回">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M9 14l-4-4 4-4"/>
                     <path d="M5 10h7a4 4 0 1 1 0 8h-1"/>
                 </svg>
             </button>
-            <button class="doodle-btn" id="doodleRedoBtn" style="display:none;margin-left:5px;" title="重做">
+            <button class="doodle-btn" id="doodleRedoBtn" title="重做">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M15 10l4 4-4 4"/>
                     <path d="M19 14h-7a4 4 0 1 1 0-8h1"/>
@@ -312,14 +248,14 @@
             </div>
             
             <!-- 适应模式切换按钮位于页码指示器和下一首之间 -->
-            <button class="doodle-btn" id="fitModeBtn" style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;background:transparent;border:none;cursor:pointer;margin:0 0px;">
+            <button class="doodle-btn" id="fitModeBtn">
                 <!-- 全屏/退出全屏图标 -->
-                <svg id="fitModeIconExpand" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="2" style="opacity:0.8;"><polyline points="3,9 3,3 9,3"/><line x1="3" y1="3" x2="9" y2="9"/><polyline points="19,13 19,19 13,19"/><line x1="19" y1="19" x2="13" y2="13"/><polyline points="13,3 19,3 19,9"/><line x1="19" y1="3" x2="13" y2="9"/><polyline points="9,19 3,19 3,13"/><line x1="3" y1="19" x2="9" y2="13"/></svg>
-                <svg id="fitModeIconCollapse" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="2" style="opacity:0.8;display:none;"><polyline points="9,3 3,3 3,9"/><line x1="3" y1="3" x2="9" y2="9"/><polyline points="13,19 19,19 19,13"/><line x1="19" y1="19" x2="13" y2="13"/><polyline points="19,9 19,3 13,3"/><line x1="19" y1="3" x2="13" y2="9"/><polyline points="3,13 3,19 9,19"/><line x1="3" y1="19" x2="9" y2="13"/></svg>
+                <svg id="fitModeIconExpand" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="2"><polyline points="3,9 3,3 9,3"/><line x1="3" y1="3" x2="9" y2="9"/><polyline points="19,13 19,19 13,19"/><line x1="19" y1="19" x2="13" y2="13"/><polyline points="13,3 19,3 19,9"/><line x1="19" y1="3" x2="13" y2="9"/><polyline points="9,19 3,19 3,13"/><line x1="3" y1="19" x2="9" y2="13"/></svg>
+                <svg id="fitModeIconCollapse" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="white" stroke-width="2"><polyline points="9,3 3,3 3,9"/><line x1="3" y1="3" x2="9" y2="9"/><polyline points="13,19 19,19 19,13"/><line x1="19" y1="19" x2="13" y2="13"/><polyline points="19,9 19,3 13,3"/><line x1="19" y1="3" x2="13" y2="9"/><polyline points="3,13 3,19 9,19"/><line x1="3" y1="19" x2="9" y2="13"/></svg>
             </button>
             
             <!-- 自动换行 -->
-            <button class="doodle-btn v2-bar-btn" id="v2WrapBarBtn" style="margin:0 6px;">自动换行</button>
+            <button class="doodle-btn v2-bar-btn" id="v2WrapBarBtn">自动换行</button>
 
             <!-- 下一首按钮 -->
             <div class="song-nav" id="next-song">
@@ -352,7 +288,7 @@
     <script src="data/v2-scores.js?v=7"></script>
     <script src="assets/js/score-format.js?v=2"></script>
     <script src="assets/js/v2-ui.js?v=32"></script>
-    <script src="assets/js/script.js?v=20261209085000"></script>
+    <script src="assets/js/script.js?v=20261209131500"></script>
     <script src="assets/js/v2-cache.js?v=13"></script>
 </body>
 </html>

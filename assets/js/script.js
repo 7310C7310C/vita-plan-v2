@@ -3323,7 +3323,7 @@ function updateSheetFitMode() {
         sheetImage.style.maxWidth = 'unset';
         sheetImage.style.maxHeight = '100vh';
         fitModeIconExpand.style.display = 'none';
-        fitModeIconCollapse.style.display = '';
+        fitModeIconCollapse.style.display = 'block';
         sheetImage.classList.add('fit-height-mode');
         if (sheetWrap) sheetWrap.classList.add('fit-height');
     } else {
@@ -3331,7 +3331,7 @@ function updateSheetFitMode() {
         sheetImage.style.height = 'auto';
         sheetImage.style.maxWidth = '100%';
         sheetImage.style.maxHeight = 'unset';
-        fitModeIconExpand.style.display = '';
+        fitModeIconExpand.style.display = 'block';
         fitModeIconCollapse.style.display = 'none';
         sheetImage.classList.remove('fit-height-mode');
         if (sheetWrap) sheetWrap.classList.remove('fit-height');

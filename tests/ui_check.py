@@ -730,7 +730,23 @@ def s12_surface_checks(browser) -> None:
     ctx.close()
 
 
+def static_html_checks() -> None:
+    """首页/404 只保留结构：CSS/JS 必须外链，禁止内联 style/script。"""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    for name in ("index.html", "404.html"):
+        html = (root / name).read_text(encoding="utf-8")
+        if re.search(r"<style\b", html, re.I):
+            fail(f"{name}: inline <style> block must be external CSS")
+        if re.search(r"<script(?![^>]*\bsrc=)", html, re.I):
+            fail(f"{name}: inline <script> must be external JS")
+        if re.search(r"\sstyle\s*=", html, re.I):
+            fail(f"{name}: inline style attribute must be moved to CSS")
+
+
 def main() -> int:
+    static_html_checks()
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--no-sandbox"])
 
@@ -1787,6 +1803,18 @@ def main() -> int:
         }""")
         if not fit_layout["cls"] or fit_layout["ov"] != "auto" or fit_layout["ta"] != "auto":
             fail(f"image viewer: fit-height must enable horizontal pan, got {fit_layout}")
+        fit_icons = page.evaluate("""() => ({
+          expand: getComputedStyle(document.getElementById('fitModeIconExpand')).display,
+          collapse: getComputedStyle(document.getElementById('fitModeIconCollapse')).display })""")
+        if fit_icons["expand"] != "none" or fit_icons["collapse"] == "none":
+            fail(f"image viewer: fit-height must show the collapse icon: {fit_icons}")
+        page.click("#fitModeBtn")
+        page.wait_for_timeout(300)
+        normal_icons = page.evaluate("""() => ({
+          expand: getComputedStyle(document.getElementById('fitModeIconExpand')).display,
+          collapse: getComputedStyle(document.getElementById('fitModeIconCollapse')).display })""")
+        if normal_icons["expand"] == "none" or normal_icons["collapse"] != "none":
+            fail(f"image viewer: normal mode must show the expand icon: {normal_icons}")
         page.click("#close-viewer")
         page.wait_for_timeout(500)
         unlocked = page.evaluate("""() => ({
