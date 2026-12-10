@@ -464,6 +464,24 @@ function releaseHistoryPanelState() {
 const prevSongButton = document.getElementById('prev-song');
 const nextSongButton = document.getElementById('next-song');
 
+/* 轻触反馈：点按控件/卡片时轻微振动；不支持或被权限拒绝时静默忽略 */
+function setupHaptics() {
+    if (!('vibrate' in navigator)) return;
+    const selector = 'a,button,[role="button"],input,select,textarea,label,' +
+        '.category-card,.song-item,.song-nav,.dash-card,.history-item,.history-tab,.version-option';
+    let lastAt = 0;
+    document.addEventListener('click', function (e) {
+        const node = e.target;
+        if (!node || !node.closest) return;
+        const hit = node.closest(selector);
+        if (!hit || hit.disabled || hit.closest('[data-no-haptic]')) return;
+        const now = Date.now();
+        if (now - lastAt < 60) return;
+        lastAt = now;
+        try { navigator.vibrate(8); } catch (err) {}
+    }, true);
+}
+
 // 初始化应用
 function initApp() {
     // 初始添加一个历史记录
@@ -485,6 +503,7 @@ function initApp() {
     } catch (e) {}
     renderVersionPreference();
     setupEventListeners();
+    setupHaptics();
     setupSearchFunction();
     
     // 渲染最近查看和收藏
@@ -599,12 +618,81 @@ function v2CloseViewerUI() {
     stopDoodleIfActive();
     if (window.VP2UI) VP2UI.leave();
     setViewerScrollLock(false);
-    viewerView.style.display = 'none';
+    hideViewerAnimated();
     doodleCanvas.style.display = 'none';
     loadingOverlay.style.display = 'none';
     loadingIndicator.style.display = 'none';
     cancelWeeklyPreloadTimer();
 }
+
+/* ---------- 查看器开关 / 切歌的轻量过渡 ---------- */
+let viewerOpenTimer = 0;
+let viewerCloseTimer = 0;
+let scoreSwitchTimer = 0;
+let pendingScoreSwitchDir = 0;
+
+function viewerReduceMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function showViewerAnimated() {
+    if (viewerCloseTimer) {
+        clearTimeout(viewerCloseTimer);
+        viewerCloseTimer = 0;
+    }
+    viewerView.classList.remove('viewer-closing');
+    viewerView.style.display = 'flex';
+    viewerView.classList.remove('viewer-opening');
+    if (!viewerReduceMotion()) {
+        void viewerView.offsetWidth;
+        viewerView.classList.add('viewer-opening');
+        if (viewerOpenTimer) clearTimeout(viewerOpenTimer);
+        viewerOpenTimer = setTimeout(function () {
+            viewerOpenTimer = 0;
+            viewerView.classList.remove('viewer-opening');
+        }, 280);
+    }
+}
+
+function hideViewerAnimated(immediate) {
+    if (viewerOpenTimer) {
+        clearTimeout(viewerOpenTimer);
+        viewerOpenTimer = 0;
+    }
+    viewerView.classList.remove('viewer-opening');
+    if (immediate || viewerReduceMotion() || !viewerView.style.display ||
+        viewerView.style.display === 'none') {
+        if (viewerCloseTimer) {
+            clearTimeout(viewerCloseTimer);
+            viewerCloseTimer = 0;
+        }
+        viewerView.classList.remove('viewer-closing');
+        viewerView.style.display = 'none';
+        return;
+    }
+    if (viewerView.classList.contains('viewer-closing')) return;
+    viewerView.classList.add('viewer-closing');
+    viewerCloseTimer = setTimeout(function () {
+        viewerCloseTimer = 0;
+        viewerView.classList.remove('viewer-closing');
+        viewerView.style.display = 'none';
+    }, 210);
+}
+
+function animateScoreSwitch(dir) {
+    if (viewerReduceMotion()) return;
+    const el = document.querySelector('.viewer-content');
+    if (!el) return;
+    el.classList.remove('score-switch-next', 'score-switch-prev');
+    void el.offsetWidth;
+    el.classList.add(dir < 0 ? 'score-switch-prev' : 'score-switch-next');
+    if (scoreSwitchTimer) clearTimeout(scoreSwitchTimer);
+    scoreSwitchTimer = setTimeout(function () {
+        scoreSwitchTimer = 0;
+        el.classList.remove('score-switch-next', 'score-switch-prev');
+    }, 300);
+}
+
 let homeCardsExitTimer = 0;
 
 function s12CardAnimationEnabled() {
@@ -1492,7 +1580,7 @@ function effectivePreferredVersion(song) {
 function showSong(categoryName, song) {
     /* 先记录并锁住当前列表位置，再隐藏列表；否则隐藏后文档变短，滚动位置会被浏览器归零 */
     setViewerScrollLock(true);
-    const viewerWasOpen = viewerView.style.display === 'flex';
+    const viewerWasOpen = viewerView.style.display === 'flex' && !viewerView.classList.contains('viewer-closing');
     loadingOverlay.style.display = 'none';
     loadingIndicator.style.display = 'none';
     
@@ -1624,7 +1712,13 @@ if (weeklyView.style.display === 'block') {
 
     categoryView.style.display = 'none';
     weeklyView.style.display = 'none';
-    viewerView.style.display = 'flex';
+    if (viewerWasOpen) {
+        viewerView.style.display = 'flex';
+        animateScoreSwitch(pendingScoreSwitchDir);
+    } else {
+        showViewerAnimated();
+    }
+    pendingScoreSwitchDir = 0;
     
     // 无论从哪个界面打开，在查看乐谱时都隐藏历史按钮
     historyButton.style.display = 'none';
@@ -1897,6 +1991,7 @@ function goToPrevSong() {
             cancelWeeklyPreloadTimer();
         }
         
+        pendingScoreSwitchDir = -1;
         showSong(prevSong.category, prevSong);
     }
 }
@@ -1940,6 +2035,7 @@ function goToNextSong() {
             cancelWeeklyPreloadTimer();
         }
         
+        pendingScoreSwitchDir = 1;
         showSong(nextSong.category, nextSong);
     }
 }
@@ -1953,12 +2049,14 @@ function stopDoodleIfActive() {
     document.body.classList.remove('doodle-active');
 }
 function closeViewer() {
+    /* 淡出期间重复点关闭会重复后退历史，直接忽略 */
+    if (viewerView.classList.contains('viewer-closing')) return;
     stopDoodleIfActive();
     if (window.VP2UI) VP2UI.leave();
     setViewerScrollLock(false);
     loadingOverlay.style.display = 'none';
     loadingIndicator.style.display = 'none';
-    viewerView.style.display = 'none';
+    hideViewerAnimated();
     doodleCanvas.style.display = 'none';
     
     // 取消预加载计时器

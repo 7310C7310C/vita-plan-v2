@@ -250,6 +250,38 @@ def theme_checks(browser) -> None:
         fail(f"christmas: must use s12 pill cards: {card}")
     if not card or "31, 77, 54" not in card["title"]:
         fail(f"christmas: main title should be pine green on s12 base: {card}")
+    surface = page.evaluate(
+        """() => {
+            const body = getComputedStyle(document.body);
+            const c = document.querySelector('#categoriesContainer .category-card');
+            return {bodyBg: body.backgroundColor, bodyImg: body.backgroundImage,
+                    cardBg: getComputedStyle(c).backgroundImage,
+                    before: getComputedStyle(c, '::before').content};
+        }"""
+    )
+    if surface["bodyBg"] != "rgb(247, 241, 228)" or surface["bodyImg"] != "none":
+        fail(f"christmas: body must not fall back to the old dark-green base: {surface}")
+    if surface["before"] not in ("none", "normal", '""'):
+        fail(f"christmas: old card snowflake ::before must stay disabled: {surface}")
+    if "178, 34, 34" in surface["cardBg"] or "b22222" in surface["cardBg"]:
+        fail(f"christmas: category card must not use the old red: {surface}")
+    page.click('#historyButton')
+    page.wait_for_timeout(300)
+    panel = page.evaluate(
+        """() => {
+            const p = document.querySelector('#historyPanel');
+            const t = document.querySelector('.history-panel-title');
+            const s = getComputedStyle(p);
+            return {bg: s.backgroundImage, bgc: s.backgroundColor,
+                    title: t ? getComputedStyle(t).color : ''};
+        }"""
+    )
+    if "26, 71, 42" in panel["bg"] or "26, 71, 42" in panel["bgc"]:
+        fail(f"christmas: history panel must not use the old dark-green base: {panel}")
+    if panel["title"] != "rgb(31, 77, 54)":
+        fail(f"christmas: history panel title should stay pine green: {panel}")
+    page.click('#historyPanelClose')
+    page.wait_for_timeout(300)
     if page.locator(".snowflake-container").count() != 1:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
@@ -602,7 +634,8 @@ def s12_surface_checks(browser) -> None:
         if not got:
             fail(f"s12 card check: {label} item missing ({selector})")
             return
-        if got["shadow"] == "none" or got["border"] != "1px" or got["bg"] == "none":
+        edge_ok = got["border"] == "1px" or ("inset" in got["shadow"] and "rgb(212, 200, 184)" in got["shadow"])
+        if got["shadow"] == "none" or not edge_ok or got["bg"] == "none":
             fail(f"s12 card check: {label} still flat: {got}")
 
     ctx = browser.new_context(viewport={"width": 1440, "height": 900}, service_workers="block")
@@ -703,8 +736,10 @@ def s12_surface_checks(browser) -> None:
             fail(f"s12 round control ink mismatch: {tone}")
         if tone["bg"] != tone["backBg"] or tone["bgColor"] != tone["backBgColor"]:
             fail(f"s12 round control paper must match the back button: {tone}")
-        if tone["borderWidth"] != "1px" or tone["borderColor"] != tone["backBorder"]:
-            fail(f"s12 round control border must match the back button: {tone}")
+        if tone["borderWidth"] != "0px":
+            fail(f"s12 round control must not use border (hairline seam): {tone}")
+        if "inset" not in tone["shadow"] or "rgb(212, 200, 184)" not in tone["shadow"]:
+            fail(f"s12 round control needs the inset 1px paper ring: {tone}")
         # 旧样式：外阴影硬底边 rgb(212,200,184) 0 1px 0 + 8px 大偏移阴影
         if "8px" in tone["shadow"] or "rgb(212, 200, 184) 0px 1px 0px" in tone["shadow"]:
             fail(f"s12 round control shadow must stay tight and round: {tone}")
@@ -816,6 +851,121 @@ def static_html_checks() -> None:
             fail(f"{name}: inline style attribute must be moved to CSS")
 
 
+def polish_checks(browser) -> None:
+    """圆钮无缝隙 / 中En 字号固定 / 轻触振动 / 查看器开关与切歌过渡。"""
+    # --- 圆钮：历史图标单圈、无 border、纸边为 inset 阴影；中/En 用 SVG 固定字号 ---
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs: list[str] = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.evaluate("document.getElementById('version-modal').style.display = 'none'")
+    controls = page.evaluate("""() => {
+      const h = document.getElementById('historyButton');
+      const svg = h.querySelector('svg');
+      const lb = document.getElementById('languageButton');
+      const text = lb.querySelector('svg text');
+      const box = lb.getBoundingClientRect();
+      const tb = text.getBBox();
+      return {
+        circles: svg.querySelectorAll('circle').length,
+        paths: svg.querySelectorAll('path').length,
+        hBorder: getComputedStyle(h).borderTopWidth,
+        hShadow: getComputedStyle(h).boxShadow,
+        langBorder: getComputedStyle(lb).borderTopWidth,
+        langShadow: getComputedStyle(lb).boxShadow,
+        langSvg: !!text,
+        langText: text ? text.textContent : '',
+        langW: box.width, langH: box.height,
+        textW: tb.width, textH: tb.height,
+      };
+    }""")
+    if controls["circles"] != 1 or controls["paths"] != 1:
+        fail(f"history icon must be one circle + clock hands, no concentric ring: {controls}")
+    if controls["hBorder"] != "0px" or "inset" not in controls["hShadow"]:
+        fail(f"history button ring must be an inset shadow, not a border: {controls}")
+    if controls["langBorder"] != "0px" or "inset" not in controls["langShadow"]:
+        fail(f"language button ring must be an inset shadow, not a border: {controls}")
+    if not controls["langSvg"] or controls["langText"] != "中/En":
+        fail(f"language button must lock 中/En in SVG (immune to root font-size): {controls}")
+    before = [controls["langW"], controls["langH"], controls["textW"], controls["textH"]]
+    style = page.add_style_tag(content="html{font-size:200% !important}")
+    page.wait_for_timeout(150)
+    after = page.evaluate("""() => {
+      const lb = document.getElementById('languageButton');
+      const text = lb.querySelector('svg text');
+      const box = lb.getBoundingClientRect();
+      const tb = text.getBBox();
+      return [box.width, box.height, tb.width, tb.height];
+    }""")
+    style.evaluate("el => el.remove()")
+    for a, b in zip(before, after):
+        if abs(a - b) > 0.01:
+            fail(f"language button must ignore browser font-size changes: {before} -> {after}")
+    if errs:
+        fail("polish controls page errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # --- 轻触振动：点卡片/控件时调用 navigator.vibrate(8) ---
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script("""Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: function (n) { window.__vibrations = (window.__vibrations || []).concat(n); return true; }
+    });""")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.evaluate("window.__vibrations = []")
+    page.locator('#categoriesContainer .category-card').first.click()
+    page.wait_for_timeout(300)
+    vibs = page.evaluate("window.__vibrations || []")
+    if 8 not in vibs:
+        fail(f"tap on a card must trigger navigator.vibrate(8): {vibs}")
+    ctx.close()
+
+    # --- 查看器：打开淡入、切歌过渡、关闭淡出后才 display:none ---
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.evaluate("""() => {
+      window.__vcls = []; window.__ccls = [];
+      const v = document.getElementById('viewer-view');
+      new MutationObserver(() => window.__vcls.push(v.className))
+        .observe(v, {attributes: true, attributeFilter: ['class']});
+      const c = document.getElementById('viewerContent');
+      new MutationObserver(() => window.__ccls.push(c.className))
+        .observe(c, {attributes: true, attributeFilter: ['class']});
+    }""")
+    page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+    page.wait_for_timeout(500)
+    page.locator('#songsContainer .song-item').first.click()
+    page.wait_for_timeout(1000)
+    vcls = page.evaluate("window.__vcls")
+    if not any('viewer-opening' in c for c in vcls):
+        fail(f"viewer open must fade in: {vcls}")
+    if 'disabled' not in (page.locator('#next-song').get_attribute('class') or ''):
+        page.evaluate("window.__ccls = []")
+        page.locator('#next-song').click()
+        page.wait_for_timeout(350)
+        ccls = page.evaluate("window.__ccls")
+        if not any('score-switch-next' in c for c in ccls):
+            fail(f"next song must animate the score switch: {ccls}")
+    page.evaluate("window.__vcls = []")
+    page.click('#close-viewer')
+    page.wait_for_function(
+        "() => getComputedStyle(document.getElementById('viewer-view')).display === 'none'",
+        timeout=3000)
+    vcls = page.evaluate("window.__vcls")
+    if not any('viewer-closing' in c for c in vcls):
+        fail(f"viewer close must fade out before hiding: {vcls}")
+    ctx.close()
+
+
 def main() -> int:
     static_html_checks()
     with sync_playwright() as p:
@@ -912,9 +1062,9 @@ def main() -> int:
         wait_score_ready(page)
         page.go_back()
         page.wait_for_function("() => location.pathname === '/cl'", timeout=10000)
-        vv = page.evaluate("() => getComputedStyle(document.getElementById('viewer-view')).display")
-        if vv != "none":
-            fail(f"json song switch: browser back still shows viewer ({vv})")
+        page.wait_for_function(
+            "() => getComputedStyle(document.getElementById('viewer-view')).display === 'none'",
+            timeout=3000)
         page.click('#backButton')
         page.wait_for_function("() => location.pathname === '/'", timeout=10000)
         # 深链进入：× 关闭 / 页内返回必须能回到首页网址与视图（B1 回归）
@@ -2152,6 +2302,7 @@ def main() -> int:
         theme_checks(browser)
         scheme_checks(browser)
         s12_surface_checks(browser)
+        polish_checks(browser)
 
         browser.close()
 

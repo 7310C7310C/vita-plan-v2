@@ -3648,3 +3648,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     await idb.open();
     tryAutoLogin();
 });
+
+// ==================== 轻触反馈 ====================
+// 后台同样是点按式界面：控件被点时轻微振动，不支持则静默忽略。
+(function () {
+    if (!('vibrate' in navigator)) return;
+    var lastAt = 0;
+    document.addEventListener('click', function (e) {
+        var n = e.target;
+        if (!n || !n.closest) return;
+        var hit = n.closest('button,a,input,select,textarea,label,[role="button"],.card');
+        if (!hit || hit.disabled) return;
+        var now = Date.now();
+        if (now - lastAt < 60) return;
+        lastAt = now;
+        try { navigator.vibrate(8); } catch (err) {}
+    }, true);
+})();

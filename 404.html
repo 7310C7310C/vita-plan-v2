@@ -7,12 +7,12 @@
     <title>复活计划乐队</title>
     <script src="assets/js/boot-cache.js?v=20261209110000"></script>
     <link rel="icon" href="favicon.ico" type="image/x-icon">
-    <link rel="stylesheet" href="assets/css/style.css?v=20261210100000">
+    <link rel="stylesheet" href="assets/css/style.css?v=20261210120000">
     <link rel="stylesheet" href="assets/css/v2-ui.css?v=26">
-    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261210100000">
+    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261210120000">
 </head>
 <body class="scheme-theme scheme-s12">
-    <script src="assets/js/boot-theme.js?v=20261210100000"></script>
+    <script src="assets/js/boot-theme.js?v=20261210120000"></script>
     <div class="toast-container" id="toastContainer"></div>
     <!-- 主界面 -->
     <div id="main-view" class="container">
@@ -58,13 +58,17 @@
     <!-- 右上角历史/收藏按钮 -->
     <button class="history-button" id="historyButton">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"></path>
-            <path d="M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path>
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
         </svg>
     </button>
     
     <!-- 语言切换按钮 -->
-    <button class="language-button" id="languageButton">中/En</button>
+    <button class="language-button" id="languageButton" aria-label="中/En">
+        <svg viewBox="0 0 45 45" aria-hidden="true" focusable="false">
+            <text x="22.5" y="22.5" text-anchor="middle" dominant-baseline="central" font-size="13.5" font-weight="700" fill="currentColor" font-family="'PingFang SC','Microsoft YaHei',Arial,sans-serif">中/En</text>
+        </svg>
+    </button>
     
     <!-- 历史/收藏面板 -->
     <div class="history-panel-container" id="historyPanel">
@@ -288,7 +292,7 @@
     <script src="data/v2-scores.js?v=7"></script>
     <script src="assets/js/score-format.js?v=2"></script>
     <script src="assets/js/v2-ui.js?v=32"></script>
-    <script src="assets/js/script.js?v=20261210100000"></script>
+    <script src="assets/js/script.js?v=20261210120000"></script>
     <script src="assets/js/v2-cache.js?v=13"></script>
 </body>
 </html>

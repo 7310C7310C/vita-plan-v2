@@ -2250,3 +2250,19 @@ window.__hymn = {
   selectAndLoop, clearSelection, playFrom, togglePlay, saveSettings, isMassQuietHour,
   version:"4.0.0"
 };
+
+/* 轻触反馈：播放器工具栏等控件点按时轻微振动，与主页面一致 */
+(function(){
+  if (!('vibrate' in navigator)) return;
+  var lastAt = 0;
+  document.addEventListener('click', function(e){
+    var n = e.target;
+    if (!n || !n.closest) return;
+    var hit = n.closest('button,a,input,select,label,[role="button"]');
+    if (!hit || hit.disabled) return;
+    var now = Date.now();
+    if (now - lastAt < 60) return;
+    lastAt = now;
+    try { navigator.vibrate(8); } catch (err) {}
+  }, true);
+})();

@@ -105,12 +105,12 @@ body.scheme-s12 .back-button:active {
 body.scheme-s12 .language-button,
 body.scheme-s12 .history-button,
 body.scheme-s12 .history-panel-close {
-    border: 1px solid #d4c8b8;
+    border: 0;
     background-color: #e8dfd3;
     background-image: linear-gradient(180deg, #efe6da 0%, #e8dfd3 100%);
     color: #5a4a3a;
-    /* 小圆形只用收紧的软阴影，避免大偏移阴影把圆看成椭圆 */
-    box-shadow: 0 1px 3px rgba(90, 74, 58, 0.13), inset 0 1px 0 rgba(250, 246, 239, 0.70);
+    /* 用内阴影画 1px 纸边；border 与圆填充之间会出现极细缝 */
+    box-shadow: inset 0 0 0 1px #d4c8b8, 0 1px 3px rgba(90, 74, 58, 0.13), inset 0 1px 0 rgba(250, 246, 239, 0.70);
     transition: transform 0.16s ease, box-shadow 0.16s ease, background-image 0.16s ease;
 }
 body.scheme-s12 .language-button:hover,
@@ -118,13 +118,13 @@ body.scheme-s12 .history-button:hover,
 body.scheme-s12 .history-panel-close:hover {
     background-image: linear-gradient(180deg, #eadfd1 0%, #dfd2c0 100%);
     transform: translateY(-1px);
-    box-shadow: 0 2px 5px rgba(90, 74, 58, 0.17), inset 0 1px 0 rgba(250, 246, 239, 0.76);
+    box-shadow: inset 0 0 0 1px #d4c8b8, 0 2px 5px rgba(90, 74, 58, 0.17), inset 0 1px 0 rgba(250, 246, 239, 0.76);
 }
 body.scheme-s12 .language-button:active,
 body.scheme-s12 .history-button:active,
 body.scheme-s12 .history-panel-close:active {
     transform: translateY(1px);
-    box-shadow: inset 0 1px 3px rgba(90, 74, 58, 0.14);
+    box-shadow: inset 0 0 0 1px #d4c8b8, inset 0 1px 3px rgba(90, 74, 58, 0.14);
 }
 
 /* 圆形控件内文字/图标跟随首页主标题色 */
@@ -464,17 +464,23 @@ body.scheme-s12.christmas-theme .song-category {
 body.scheme-s12.christmas-theme .language-button,
 body.scheme-s12.christmas-theme .history-button,
 body.scheme-s12.christmas-theme .history-panel-close {
-    border-color: #c9a24b;
+    border: 0;
     background-color: #2f5a42;
     background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
     color: #f6e4ad;
-    box-shadow: 0 1px 3px rgba(23, 53, 37, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(23, 53, 37, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme .language-button:hover,
 body.scheme-s12.christmas-theme .history-button:hover,
 body.scheme-s12.christmas-theme .history-panel-close:hover {
     background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
-    box-shadow: 0 2px 5px rgba(23, 53, 37, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 5px rgba(23, 53, 37, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+}
+body.scheme-s12.christmas-theme .language-button:active,
+body.scheme-s12.christmas-theme .history-button:active,
+body.scheme-s12.christmas-theme .history-panel-close:active {
+    background-image: linear-gradient(180deg, #234532 0%, #1c3828 100%);
+    box-shadow: inset 0 0 0 1px #c9a24b, inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 body.scheme-s12.christmas-theme .back-button {
     border-color: #c9a24b;
