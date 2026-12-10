@@ -468,7 +468,8 @@ const nextSongButton = document.getElementById('next-song');
 function setupHaptics() {
     if (!('vibrate' in navigator)) return;
     const selector = 'a,button,[role="button"],input,select,textarea,label,' +
-        '.category-card,.song-item,.song-nav,.dash-card,.history-item,.history-tab,.version-option';
+        '.category-card,.song-item,.song-nav,.dash-card,.history-item,.history-tab,.version-option,' +
+        '.clear-search,.page-nav';
     let lastAt = 0;
     document.addEventListener('click', function (e) {
         const node = e.target;

@@ -2259,7 +2259,7 @@ window.__hymn = {
     var n = e.target;
     if (!n || !n.closest) return;
     var hit = n.closest('button,a,input,select,label,[role="button"]');
-    if (!hit || hit.disabled) return;
+    if (!hit || hit.disabled || hit.closest('[data-no-haptic]')) return;
     var now = Date.now();
     if (now - lastAt < 60) return;
     lastAt = now;

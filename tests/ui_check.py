@@ -256,6 +256,7 @@ def theme_checks(browser) -> None:
             const c = document.querySelector('#categoriesContainer .category-card');
             return {bodyBg: body.backgroundColor, bodyImg: body.backgroundImage,
                     cardBg: getComputedStyle(c).backgroundImage,
+                    cardBgColor: getComputedStyle(c).backgroundColor,
                     before: getComputedStyle(c, '::before').content};
         }"""
     )
@@ -263,7 +264,8 @@ def theme_checks(browser) -> None:
         fail(f"christmas: body must not fall back to the old dark-green base: {surface}")
     if surface["before"] not in ("none", "normal", '""'):
         fail(f"christmas: old card snowflake ::before must stay disabled: {surface}")
-    if "178, 34, 34" in surface["cardBg"] or "b22222" in surface["cardBg"]:
+    if any("178, 34, 34" in (surface[k] or "") or "b22222" in (surface[k] or "")
+           for k in ("cardBg", "cardBgColor")):
         fail(f"christmas: category card must not use the old red: {surface}")
     page.click('#historyButton')
     page.wait_for_timeout(300)
@@ -908,22 +910,127 @@ def polish_checks(browser) -> None:
         fail("polish controls page errors: " + " | ".join(errs[:3]))
     ctx.close()
 
-    # --- 轻触振动：点卡片/控件时调用 navigator.vibrate(8) ---
-    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
-    ctx.add_init_script("""Object.defineProperty(navigator, 'vibrate', {
+    # --- 轻触振动：主站控件/卡片、后台卡片、去重与 data-no-haptic ---
+    STUB_VIBRATE = """Object.defineProperty(navigator, 'vibrate', {
       configurable: true,
       value: function (n) { window.__vibrations = (window.__vibrations || []).concat(n); return true; }
-    });""")
+    });"""
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script(STUB_VIBRATE)
     page = ctx.new_page()
     page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
+    # 清空搜索（div 控件）
+    page.evaluate("window.__vibrations = []; document.getElementById('clearSearch').click();")
+    page.wait_for_timeout(150)
+    if 8 not in (page.evaluate("window.__vibrations || []")):
+        fail("tap on #clearSearch must vibrate")
+    # 卡片
     page.evaluate("window.__vibrations = []")
     page.locator('#categoriesContainer .category-card').first.click()
     page.wait_for_timeout(300)
     vibs = page.evaluate("window.__vibrations || []")
     if 8 not in vibs:
         fail(f"tap on a card must trigger navigator.vibrate(8): {vibs}")
+    # 查看器翻页（div 控件）
+    page.locator('#songsContainer .song-item').first.click()
+    page.wait_for_timeout(1000)
+    page.evaluate("window.__vibrations = []; document.getElementById('next-page').click();")
+    page.wait_for_timeout(150)
+    if 8 not in (page.evaluate("window.__vibrations || []")):
+        fail("tap on #next-page must vibrate")
+    page.evaluate("document.getElementById('close-viewer').click()")
+    page.wait_for_timeout(500)
+    # 60ms 去重：同步两次 click 只振一次
+    page.evaluate("""() => {
+      window.__vibrations = [];
+      const b = document.getElementById('historyButton');
+      b.click(); b.click();
+    }""")
+    page.wait_for_timeout(150)
+    if page.evaluate("window.__vibrations || []") != [8]:
+        fail("rapid double tap must vibrate exactly once")
+    # data-no-haptic 退出
+    page.evaluate("""() => {
+      window.__vibrations = [];
+      const b = document.getElementById('historyButton');
+      b.setAttribute('data-no-haptic', '');
+      b.click();
+      b.removeAttribute('data-no-haptic');
+    }""")
+    page.wait_for_timeout(120)
+    if page.evaluate("window.__vibrations || []"):
+        fail("data-no-haptic must suppress vibration")
+    ctx.close()
+
+    # 后台卡片同样触感（dashboard 未登录时仍在 DOM，直接派发 click 验证委托）
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script(STUB_VIBRATE)
+    page = ctx.new_page()
+    page.goto(BASE + "admin/", wait_until="load", timeout=60000)
+    page.wait_for_timeout(1200)
+    page.evaluate("window.__vibrations = []; document.getElementById('dashWeekly').click();")
+    page.wait_for_timeout(150)
+    if 8 not in (page.evaluate("window.__vibrations || []")):
+        fail("admin dashboard card must vibrate")
+    page.evaluate("""() => {
+      window.__vibrations = [];
+      const d = document.getElementById('dashSongs');
+      d.click(); d.click();
+    }""")
+    page.wait_for_timeout(150)
+    if page.evaluate("window.__vibrations || []") != [8]:
+        fail("admin rapid double tap must vibrate exactly once")
+    page.evaluate("""() => {
+      window.__vibrations = [];
+      const d = document.getElementById('dashSettings');
+      d.setAttribute('data-no-haptic', '');
+      d.click();
+      d.removeAttribute('data-no-haptic');
+    }""")
+    page.wait_for_timeout(120)
+    if page.evaluate("window.__vibrations || []"):
+        fail("admin data-no-haptic must suppress vibration")
+    ctx.close()
+
+    # vibrate 抛错必须被吞掉，不影响点击
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script("""Object.defineProperty(navigator, 'vibrate', {
+      configurable: true, value: function () { throw new Error('blocked'); }
+    });""")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.locator('#categoriesContainer .category-card').first.click()
+    page.wait_for_timeout(500)
+    if errs:
+        fail("vibrate errors must be swallowed: " + " | ".join(errs[:2]))
+    if page.locator('#songsContainer .song-item').count() == 0:
+        fail("vibrate failure must not block card navigation")
+    ctx.close()
+
+    # 播放器 iframe 内按钮也触感
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script(STUB_VIBRATE)
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+    page.wait_for_timeout(500)
+    page.locator('#songsContainer .song-item').first.click()
+    page.wait_for_function("() => window.VP2UI && VP2UI.state && VP2UI.state.ready", timeout=20000)
+    page.wait_for_timeout(600)
+    frame = page.frame_locator('#v2Frame')
+    frame.locator('body').evaluate(
+        "() => { window.__vibrations = []; document.getElementById('stopBtn').click(); }")
+    page.wait_for_timeout(200)
+    if 8 not in (frame.locator('body').evaluate("window.__vibrations || []")):
+        fail("player iframe control must vibrate")
     ctx.close()
 
     # --- 查看器：打开淡入、切歌过渡、关闭淡出后才 display:none ---

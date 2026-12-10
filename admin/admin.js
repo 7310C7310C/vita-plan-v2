@@ -3657,8 +3657,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.addEventListener('click', function (e) {
         var n = e.target;
         if (!n || !n.closest) return;
-        var hit = n.closest('button,a,input,select,textarea,label,[role="button"],.card');
-        if (!hit || hit.disabled) return;
+        var hit = n.closest('button,a,input,select,textarea,label,[role="button"],' +
+            '.dash-card,.song-item,.dcysub-header,.song-selector-cat-header,' +
+            '.version-dropdown-item,.uploaded-thumb');
+        if (!hit || hit.disabled || hit.closest('[data-no-haptic]')) return;
         var now = Date.now();
         if (now - lastAt < 60) return;
         lastAt = now;
