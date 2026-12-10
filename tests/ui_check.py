@@ -964,34 +964,63 @@ def polish_checks(browser) -> None:
         fail("data-no-haptic must suppress vibration")
     ctx.close()
 
-    # 后台卡片同样触感（dashboard 未登录时仍在 DOM，直接派发 click 验证委托）
+    # 后台：6 类卡片/列表 selector + 真实 dashboard 元素（阻止既有 handler 噪声）
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
     ctx.add_init_script(STUB_VIBRATE)
     page = ctx.new_page()
     page.goto(BASE + "admin/", wait_until="load", timeout=60000)
     page.wait_for_timeout(1200)
-    page.evaluate("window.__vibrations = []; document.getElementById('dashWeekly').click();")
-    page.wait_for_timeout(150)
-    if 8 not in (page.evaluate("window.__vibrations || []")):
-        fail("admin dashboard card must vibrate")
-    page.evaluate("""() => {
+    class_hits = page.evaluate("""async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const probe = (el) => {
+        const stop = (e) => e.stopPropagation();
+        document.addEventListener('click', stop, true);
+        el.click();
+        document.removeEventListener('click', stop, true);
+      };
+      const classes = ['dash-card', 'song-item', 'dcysub-header',
+                       'song-selector-cat-header', 'version-dropdown-item', 'uploaded-thumb'];
+      const out = {};
+      for (const cls of classes) {
+        const el = document.createElement('div');
+        el.className = cls;
+        document.body.appendChild(el);
+        window.__vibrations = [];
+        probe(el);
+        out[cls] = (window.__vibrations || []).slice();
+        el.remove();
+        await wait(75);  // 越过 60ms 去重窗口
+      }
       window.__vibrations = [];
-      const d = document.getElementById('dashSongs');
-      d.click(); d.click();
+      probe(document.getElementById('dashWeekly'));
+      out['#dashWeekly'] = (window.__vibrations || []).slice();
+      return out;
     }""")
-    page.wait_for_timeout(150)
-    if page.evaluate("window.__vibrations || []") != [8]:
-        fail("admin rapid double tap must vibrate exactly once")
-    page.evaluate("""() => {
+    for cls, vibs in class_hits.items():
+        if 8 not in vibs:
+            fail(f"admin selector {cls} must vibrate: {vibs}")
+    admin_extra = page.evaluate("""async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const el = document.createElement('div');
+      el.className = 'song-item';
+      document.body.appendChild(el);
+      await wait(80);
       window.__vibrations = [];
-      const d = document.getElementById('dashSettings');
-      d.setAttribute('data-no-haptic', '');
-      d.click();
-      d.removeAttribute('data-no-haptic');
+      el.click(); el.click();
+      const dbl = (window.__vibrations || []).slice();
+      await wait(80);
+      window.__vibrations = [];
+      el.setAttribute('data-no-haptic', '');
+      el.click();
+      el.removeAttribute('data-no-haptic');
+      const off = (window.__vibrations || []).slice();
+      el.remove();
+      return {dbl: dbl, off: off};
     }""")
-    page.wait_for_timeout(120)
-    if page.evaluate("window.__vibrations || []"):
-        fail("admin data-no-haptic must suppress vibration")
+    if admin_extra["dbl"] != [8]:
+        fail(f"admin rapid double tap must vibrate exactly once: {admin_extra}")
+    if admin_extra["off"]:
+        fail(f"admin data-no-haptic must suppress vibration: {admin_extra}")
     ctx.close()
 
     # vibrate 抛错必须被吞掉，不影响点击
@@ -1031,6 +1060,35 @@ def polish_checks(browser) -> None:
     page.wait_for_timeout(200)
     if 8 not in (frame.locator('body').evaluate("window.__vibrations || []")):
         fail("player iframe control must vibrate")
+    frame.locator('body').evaluate("""() => {
+      window.__vibrations = [];
+      const b = document.getElementById('stopBtn');
+      b.setAttribute('data-no-haptic', '');
+      b.click();
+      b.removeAttribute('data-no-haptic');
+    }""")
+    page.wait_for_timeout(150)
+    if frame.locator('body').evaluate("window.__vibrations || []"):
+        fail("player data-no-haptic must suppress vibration")
+    ctx.close()
+
+    # navigator.vibrate 缺失：不得报错，点击导航照常
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    ctx.add_init_script("try { delete Navigator.prototype.vibrate; } catch (e) {}")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    if page.evaluate("'vibrate' in navigator"):
+        fail("test setup: navigator.vibrate must be absent in this context")
+    page.locator('#categoriesContainer .category-card').first.click()
+    page.wait_for_timeout(500)
+    if errs:
+        fail("missing navigator.vibrate must not raise: " + " | ".join(errs[:2]))
+    if page.locator('#songsContainer .song-item').count() == 0:
+        fail("missing navigator.vibrate must not block navigation")
     ctx.close()
 
     # --- 查看器：打开淡入、切歌过渡、关闭淡出后才 display:none ---
