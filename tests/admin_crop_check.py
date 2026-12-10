@@ -875,8 +875,10 @@ def main() -> int:
               f"default theme should remove theme class: {theme_cases[3]}")
         check("magazine-theme-x" in theme_cases[8]["out"],
               f"substring class must not be partially removed: {theme_cases[8]}")
-        check('data-x="1"' in theme_cases[9]["out"] and "foo bar christmas-theme" in theme_cases[9]["out"],
-              f"other body attrs/classes must be preserved: {theme_cases[9]}")
+        out9 = theme_cases[9]["out"]
+        check('data-x="1"' in out9 and "foo bar" in out9 and "scheme-s12" in out9
+              and "christmas-theme" in out9,
+              f"other body attrs/classes must be preserved and christmas must keep s12 base: {theme_cases[9]}")
         check("magazine-theme" not in theme_cases[6]["out"] and "scheme-s12" not in theme_cases[10]["out"],
               f"old theme classes must be cleared on publish: {theme_cases}")
 
@@ -963,6 +965,32 @@ def main() -> int:
             check(page2.input_value("#themeSelect") == "default",
                   f"legacy siteTheme {old_theme} must display default: {page2.input_value('#themeSelect')}")
         ctx2.close()
+
+        # --- 13. Theme helpers: Christmas is based on s12 -----------------
+        page.set_viewport_size({"width": 1400, "height": 1000})
+        page.reload(wait_until="load")
+        page.wait_for_function(
+            "() => typeof themeFromHtml === 'function' && typeof setThemeInHtml === 'function'"
+        )
+        theme = page.evaluate(
+            """() => ({
+                fromChristmas: themeFromHtml('<body class="scheme-theme scheme-s12 christmas-theme">'),
+                fromS12: themeFromHtml('<body class="scheme-theme scheme-s12">'),
+                fromDefault: themeFromHtml('<body class="x">'),
+                outChristmas: setThemeInHtml('<body class="x">', 'christmas'),
+                outS12: setThemeInHtml('<body class="x">', 's12'),
+                outDefault: setThemeInHtml('<body class="scheme-theme scheme-s12 christmas-theme">', 'default')
+            })"""
+        )
+        check(theme["fromChristmas"] == "christmas" and theme["fromS12"] == "s12"
+              and theme["fromDefault"] == "default",
+              f"themeFromHtml must detect christmas before s12: {theme}")
+        check("scheme-s12" in theme["outChristmas"] and "christmas-theme" in theme["outChristmas"],
+              f"publishing christmas must keep the s12 base classes: {theme}")
+        check("scheme-s12" in theme["outS12"] and "christmas-theme" not in theme["outS12"],
+              f"publishing s12 must not add christmas-theme: {theme}")
+        check("scheme-s12" not in theme["outDefault"] and "christmas-theme" not in theme["outDefault"],
+              f"publishing default must remove theme classes: {theme}")
 
         browser.close()
 

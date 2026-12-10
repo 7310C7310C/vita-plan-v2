@@ -355,3 +355,198 @@ body.scheme-s12 #weekly-view.page-entering {
         animation: none !important;
     }
 }
+
+
+/* ==========================================================================
+   Christmas on s12 · 圣诞主题（以圆笺为基）
+   保留圆笺的纸张、胶囊卡片、圆形控件与动效；只叠加圣诞色与装饰。
+   ========================================================================== */
+html:has(body.scheme-s12.christmas-theme) { background-color: #f7f1e4; }
+
+body.scheme-s12.christmas-theme {
+    background-color: #f7f1e4;
+    color: #4a3a2a;
+}
+body.scheme-s12.christmas-theme::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+        radial-gradient(circle at 18% 16%, rgba(163, 58, 58, 0.055) 1.5px, transparent 1.5px),
+        radial-gradient(circle at 82% 30%, rgba(31, 77, 54, 0.055) 1.5px, transparent 1.5px),
+        radial-gradient(circle at 38% 78%, rgba(201, 162, 75, 0.07) 1.5px, transparent 1.5px);
+    background-size: 120px 120px, 160px 160px, 140px 140px;
+    pointer-events: none;
+    z-index: 0;
+}
+body.scheme-s12.christmas-theme .container { position: relative; z-index: 2; }
+body.scheme-s12.christmas-theme .main-title {
+    color: #1f4d36;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+body.scheme-s12.christmas-theme .christmas-tree-left,
+body.scheme-s12.christmas-theme .christmas-tree-right {
+    display: inline;
+    font-size: 1.12em;
+    filter: none;
+}
+body.scheme-s12.christmas-theme .search-input {
+    border-color: #c9a24b;
+    background: #fffaf0;
+    color: #4a3a2a;
+}
+body.scheme-s12.christmas-theme .search-input:focus {
+    border-color: #1f4d36;
+    box-shadow: 0 0 0 3px rgba(31, 77, 54, 0.12);
+}
+body.scheme-s12.christmas-theme .search-icon { color: #1f4d36; }
+body.scheme-s12.christmas-theme .version-select {
+    border-color: #d8c49a;
+    background: #fffaf0;
+    color: #4a3a2a;
+}
+body.scheme-s12.christmas-theme .version-preference { color: #6b5a44; }
+
+/* 本周歌曲：深松绿 + 金边，仍是圆笺的 32px 大卡片 */
+body.scheme-s12.christmas-theme #weeklyButton.category-card {
+    border-color: #c9a24b;
+    background: linear-gradient(180deg, #2f5a42 0%, #234532 100%);
+    box-shadow: 0 2px 0 #173525, 0 10px 22px rgba(23, 53, 37, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+}
+body.scheme-s12.christmas-theme #weeklyButton.category-card:hover {
+    box-shadow: 0 3px 0 #173525, 0 14px 28px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+}
+body.scheme-s12.christmas-theme #weeklyButton h2 { color: #fdf6e3; }
+body.scheme-s12.christmas-theme #weeklyButton .update-date { color: #e6c97e; }
+
+/* 分类：圆笺纸卡 + 暖金描边 + 松绿标题 */
+body.scheme-s12.christmas-theme .categories-list .category-card,
+body.scheme-s12.christmas-theme #songsContainer .category-card {
+    border-color: #d8c49a;
+    background: linear-gradient(180deg, #fffaf0 0%, #f5ecd9 100%);
+    box-shadow: 0 1px 0 #d8c49a, 0 3px 8px rgba(74, 58, 42, 0.06), inset 0 1px 0 rgba(255, 252, 242, 0.8);
+}
+body.scheme-s12.christmas-theme .categories-list .category-card:hover,
+body.scheme-s12.christmas-theme #songsContainer .category-card:hover {
+    border-color: #c9a24b;
+    box-shadow: 0 2px 0 #c9a24b, 0 7px 15px rgba(74, 58, 42, 0.1), inset 0 1px 0 rgba(255, 252, 242, 0.9);
+}
+body.scheme-s12.christmas-theme .categories-list .category-card h2,
+body.scheme-s12.christmas-theme #songsContainer .category-card h2 { color: #1f4d36; }
+body.scheme-s12.christmas-theme .categories-list .category-card p,
+body.scheme-s12.christmas-theme #songsContainer .category-card p { color: #8a6a3a; }
+body.scheme-s12.christmas-theme #categoryTitle,
+body.scheme-s12.christmas-theme #weeklyTitle { color: #1f4d36; }
+
+/* 歌曲胶囊 */
+body.scheme-s12.christmas-theme .song-item {
+    border-color: #e0cfae;
+    background-color: #fffaf0;
+    background-image: linear-gradient(180deg, #fffaf0 0%, #f7eedc 100%);
+    box-shadow: 0 1px 0 #e0cfae, 0 3px 8px rgba(74, 58, 42, 0.05), inset 0 1px 0 rgba(255, 252, 242, 0.8);
+}
+body.scheme-s12.christmas-theme .song-item:hover {
+    border-color: #c9a24b;
+    background-image: linear-gradient(180deg, #fffdf6 0%, #f3e6cc 100%);
+}
+body.scheme-s12.christmas-theme .song-number { color: #a33a3a; }
+body.scheme-s12.christmas-theme .song-title { color: #3f3328; }
+body.scheme-s12.christmas-theme .song-category {
+    border: 1px solid #cddcc8;
+    background: #e7efe3;
+    color: #2f5a42;
+}
+
+/* 圆钮 / 返回键：松绿 + 金边 + 米金图标 */
+body.scheme-s12.christmas-theme .language-button,
+body.scheme-s12.christmas-theme .history-button,
+body.scheme-s12.christmas-theme .history-panel-close {
+    border-color: #c9a24b;
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    color: #f6e4ad;
+    box-shadow: 0 1px 3px rgba(23, 53, 37, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+}
+body.scheme-s12.christmas-theme .language-button:hover,
+body.scheme-s12.christmas-theme .history-button:hover,
+body.scheme-s12.christmas-theme .history-panel-close:hover {
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+    box-shadow: 0 2px 5px rgba(23, 53, 37, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+}
+body.scheme-s12.christmas-theme .back-button {
+    border-color: #c9a24b;
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    color: #f6e4ad;
+    box-shadow: 0 1px 0 #173525, 0 3px 8px rgba(23, 53, 37, 0.12), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+}
+body.scheme-s12.christmas-theme .back-button:hover {
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+    box-shadow: 0 2px 0 #173525, 0 7px 15px rgba(23, 53, 37, 0.16), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+}
+
+/* 历史面板 / 版本弹窗保持圆笺纸卡，只换圣诞描边 */
+body.scheme-s12.christmas-theme .history-panel-container {
+    background-color: #f7f1e4;
+    background-image: linear-gradient(180deg, #fffaf0 0%, #f1e6d2 100%);
+    border-left-color: #d8c49a;
+}
+body.scheme-s12.christmas-theme .history-panel-container.show {
+    box-shadow: -2px 0 0 #c9a24b, -14px 0 32px rgba(74, 58, 42, 0.16), inset 1px 0 0 rgba(255, 252, 242, 0.7);
+}
+body.scheme-s12.christmas-theme .history-panel-header,
+body.scheme-s12.christmas-theme .history-tab-container { border-bottom-color: #d8c49a; }
+body.scheme-s12.christmas-theme .history-panel-title { color: #1f4d36; }
+body.scheme-s12.christmas-theme .history-tab { color: #6b5a44; }
+body.scheme-s12.christmas-theme .history-tab.active { color: #1f4d36; }
+
+body.scheme-s12.christmas-theme #version-modal { background: rgba(31, 77, 54, 0.32); }
+body.scheme-s12.christmas-theme .version-modal-card {
+    border-color: #d8c49a;
+    background-color: #fffaf0;
+    background-image: linear-gradient(180deg, #fffdf7 0%, #f4e9d4 100%);
+    box-shadow: 0 2px 0 #d8c49a, 0 20px 40px rgba(31, 77, 54, 0.18), inset 0 1px 0 rgba(255, 252, 242, 0.9);
+}
+body.scheme-s12.christmas-theme #modalVersionTitle { color: #1f4d36; }
+body.scheme-s12.christmas-theme .modal-version-btn {
+    border-color: #d8c49a;
+    background-color: #f5ecd9;
+    background-image: linear-gradient(180deg, #fffaf0 0%, #f5ecd9 100%);
+    color: #3f3328;
+}
+body.scheme-s12.christmas-theme .modal-version-btn:hover {
+    background-image: linear-gradient(180deg, #fffdf6 0%, #efe1c8 100%);
+}
+body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn {
+    border-color: #c9a24b;
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    color: #fdf6e3;
+    box-shadow: 0 2px 0 #173525, 0 12px 24px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.14);
+}
+body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn:hover {
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+}
+
+/* 白雪改为金/红可见；emoji 装饰加轻微阴影 */
+body.scheme-s12.christmas-theme .snowflake { color: #c9a24b; opacity: 0.55; }
+body.scheme-s12.christmas-theme .christmas-decoration {
+    filter: drop-shadow(0 2px 4px rgba(74, 58, 42, 0.18));
+}
+
+/* 小屏隐藏四角固定 emoji 装饰，避免压住标题/卡片；保留标题树与雪花 */
+@media (max-width: 1200px) {
+    body.scheme-s12.christmas-theme .christmas-decoration { display: none !important; }
+}
+@media (max-width: 380px) {
+    body.scheme-s12.christmas-theme .main-title {
+        font-size: 1.72rem;
+        gap: 6px;
+        letter-spacing: 0.04em;
+    }
+    body.scheme-s12.christmas-theme .christmas-tree-left,
+    body.scheme-s12.christmas-theme .christmas-tree-right { font-size: 0.95em; }
+}

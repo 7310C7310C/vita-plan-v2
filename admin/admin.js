@@ -351,8 +351,9 @@ function themeFromHtml(html) {
     const m = String(html || '').match(
         /<body\b[^>]*\bclass\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i);
     const cls = m ? (m[2] !== undefined ? m[2] : m[3]) : '';
-    if (/(^|\s)scheme-s12(\s|$)/.test(cls)) return 's12';
+    // 圣诞主题以圆笺为基，会同时带 scheme-s12 + christmas-theme，先判圣诞
     if (/(^|\s)christmas-theme(\s|$)/.test(cls)) return 'christmas';
+    if (/(^|\s)scheme-s12(\s|$)/.test(cls)) return 's12';
     return 'default';
 }
 
@@ -373,7 +374,10 @@ function setThemeInHtml(html, theme) {
         if (normalized === 's12') {
             classes = classes ? classes + ' scheme-theme scheme-s12' : 'scheme-theme scheme-s12';
         } else if (normalized === 'christmas') {
-            classes = classes ? classes + ' christmas-theme' : 'christmas-theme';
+            // 圣诞以圆笺为基：同时写 scheme-theme scheme-s12 + christmas-theme
+            classes = classes
+                ? classes + ' scheme-theme scheme-s12 christmas-theme'
+                : 'scheme-theme scheme-s12 christmas-theme';
         }
         cleaned = cleaned.replace(/\s+$/, '');
         return '<body' + cleaned + (classes ? ' class="' + classes + '"' : '') + '>';
@@ -3049,7 +3053,7 @@ function renderSettings() {
         <div class="setting-item">
             <div class="setting-item-left">
                 <div class="setting-item-label">🎨 站点主题</div>
-                <div class="setting-item-desc">切换全站外观；发布后生效。圆笺为原版米色/棕色的胶囊列表方案；圣诞主题含雪花与圣诞树装饰。</div>
+                <div class="setting-item-desc">切换全站外观；发布后生效。圆笺为原版米色/棕色的胶囊列表方案；圣诞主题以圆笺为基，叠加雪花与圣诞树装饰。</div>
             </div>
             <select class="form-select" id="themeSelect" aria-label="站点主题" style="width:172px;flex:0 0 auto;">
                 <option value="default" ${appState.siteTheme === 'default' ? 'selected' : ''}>默认主题</option>

@@ -235,8 +235,21 @@ def theme_checks(browser) -> None:
     dismiss_version_modal(page)
     if page.evaluate("() => document.body.dataset.siteTheme") != "christmas":
         fail("christmas: data-site-theme not applied")
-    if page.evaluate("() => document.body.classList.contains('scheme-theme')"):
-        fail("christmas: scheme class must be absent")
+    cls = page.evaluate("() => document.body.className")
+    if "scheme-theme" not in cls or "scheme-s12" not in cls or "christmas-theme" not in cls:
+        fail(f"christmas: must be based on s12 (scheme-theme + scheme-s12 + christmas-theme): {cls!r}")
+    card = page.evaluate(
+        """() => {
+            const c = document.querySelector('#categoriesContainer .category-card');
+            if (!c) return null;
+            return {radius: getComputedStyle(c).borderRadius,
+                    title: getComputedStyle(document.querySelector('.main-title')).color};
+        }"""
+    )
+    if not card or "999px" not in card["radius"]:
+        fail(f"christmas: must use s12 pill cards: {card}")
+    if not card or "31, 77, 54" not in card["title"]:
+        fail(f"christmas: main title should be pine green on s12 base: {card}")
     if page.locator(".snowflake-container").count() != 1:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
@@ -414,9 +427,12 @@ def scheme_checks(browser) -> None:
     # 后台发布 s12 后的静态 HTML：无 query 打开也必须保留 s12 类与 CSS
     from pathlib import Path
     index_path = Path(__file__).resolve().parent.parent / "index.html"
-    published_html = index_path.read_text(encoding="utf-8").replace(
-        "<body>", '<body class="scheme-theme scheme-s12">', 1).replace(
-        "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208191000">\n</head>', 1)
+    base_html = index_path.read_text(encoding="utf-8")
+    # 不论源码当前发布的是哪套主题，都构造“已发布 s12”的首页
+    published_html = re.sub(r'<body[^>]*>', '<body class="scheme-theme scheme-s12">', base_html, count=1)
+    if "theme-s12.css" not in published_html:
+        published_html = published_html.replace(
+            "</head>", '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=20261208191000">\n</head>', 1)
 
     def serve_published(route):
         if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
@@ -449,10 +465,65 @@ def scheme_checks(browser) -> None:
     wait_app(page)
     dismiss_version_modal(page)
     got = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
-    if got["theme"] != "christmas" or "scheme-s12" in got["cls"]:
-        fail(f"published s12 must switch to christmas via ?theme=1: {got}")
+    if got["theme"] != "christmas" or "scheme-s12" not in got["cls"]:
+        fail(f"published s12 must switch to christmas on s12 base via ?theme=1: {got}")
     if published_errors:
         fail("published s12 page errors: " + " | ".join(published_errors[:3]))
+    ctx.close()
+
+    # 后台发布圣诞后的静态 HTML：body 同时带 scheme-theme scheme-s12 christmas-theme
+    published_christmas_html = re.sub(
+        r'<body[^>]*>', '<body class="scheme-theme scheme-s12 christmas-theme">', base_html, count=1)
+
+    def serve_published_christmas(route):
+        if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
+            route.fulfill(status=200, content_type="text/html; charset=utf-8",
+                          body=published_christmas_html)
+        else:
+            route.continue_()
+
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    christmas_errors: list[str] = []
+    page.on("pageerror", lambda e: christmas_errors.append(str(e)))
+    page.route("**/*", serve_published_christmas)
+    page.goto(BASE, wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.wait_for_timeout(150)
+    got = page.evaluate(
+        """() => {
+            const body = document.body;
+            const card = document.querySelector('#categoriesContainer .category-card');
+            return {cls: body.className, theme: body.dataset.siteTheme,
+                    radius: card ? getComputedStyle(card).borderRadius : '',
+                    deco: document.querySelectorAll('.christmas-decoration').length,
+                    snow: document.querySelectorAll('.snowflake-container').length,
+                    trees: document.querySelectorAll('.main-title .christmas-tree-left').length};
+        }"""
+    )
+    if got["theme"] != "christmas" or "scheme-s12" not in got["cls"] or "christmas-theme" not in got["cls"]:
+        fail(f"published christmas must be s12-based and keep its body classes: {got}")
+    if "999px" not in got["radius"]:
+        fail(f"published christmas must use s12 pill cards: {got}")
+    if got["deco"] < 4 or got["snow"] != 1 or got["trees"] != 1:
+        fail(f"published christmas decorations missing: {got}")
+    # 切回纯圆笺必须移除圣诞类与装饰
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.wait_for_timeout(150)
+    got = page.evaluate(
+        """() => ({cls: document.body.className, theme: document.body.dataset.siteTheme,
+                    deco: document.querySelectorAll('.christmas-decoration').length,
+                    snow: document.querySelectorAll('.snowflake-container').length})"""
+    )
+    if got["theme"] != "scheme" or "scheme-s12" not in got["cls"] or "christmas-theme" in got["cls"]:
+        fail(f"published christmas must switch back to plain s12: {got}")
+    if got["deco"] != 0 or got["snow"] != 0:
+        fail(f"published christmas decorations must be removed on s12: {got}")
+    if christmas_errors:
+        fail("published christmas page errors: " + " | ".join(christmas_errors[:3]))
     ctx.close()
 
     # 历史面板：点歌后上一首/下一首列表、关闭按钮、外部点击、返回收起

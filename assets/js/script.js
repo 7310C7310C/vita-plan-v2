@@ -715,8 +715,8 @@ function isV2DeepLink() {
     } catch (e) { return false; }
 }
 
-// 站点主题：默认 / 杂志 / 圣诞
-// 切换只改 body class；杂志装饰全部由 CSS 完成，圣诞沿用原有雪花/装饰逻辑。
+// 站点主题：默认 / 圆笺 / 圣诞（圣诞以圆笺为基）
+// 切换只改 body class；圆笺与圣诞共用 theme-s12.css，圣诞额外叠加 christmas-theme。
 const SCHEME_CLASSES = ['scheme-s12'];
 
 function clearSchemeTheme() {
@@ -737,11 +737,11 @@ function applySchemeTheme(scheme) {
 function applySiteTheme(theme) {
     const normalized = theme === 'christmas' ? 'christmas' : 'default';
     clearSchemeTheme();
-    document.body.classList.toggle('christmas-theme', normalized === 'christmas');
-    document.body.classList.remove('magazine-theme', 'warm-theme', 'serene-theme',
-        'editorial-theme', 'amber-theme', 'qinglan-theme');
-    document.body.dataset.siteTheme = normalized;
+    document.body.classList.remove('christmas-theme', 'magazine-theme', 'warm-theme',
+        'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme');
     if (normalized === 'christmas') {
+        // 圣诞主题以圆笺为基：保留 scheme-theme/scheme-s12，再叠加 christmas-theme。
+        document.body.classList.add('scheme-theme', 'scheme-s12', 'christmas-theme');
         // 重复调用时不要叠加装饰或第二个雪花 interval
         if (!document.querySelector('.christmas-decoration') &&
             !document.querySelector('.snowflake-container')) {
@@ -750,6 +750,7 @@ function applySiteTheme(theme) {
     } else {
         removeChristmasDecorations();
     }
+    document.body.dataset.siteTheme = normalized;
     return normalized;
 }
 
@@ -766,11 +767,12 @@ function initTheme() {
     let theme;
     if (themeParam === '1' || themeParam === 'christmas') theme = 'christmas';
     else if (themeParam === '0' || themeParam === 'default' || themeParam === 'off') theme = 'default';
+    // 圣诞主题同时带 scheme-s12；必须先判断 christmas，避免被当成纯圆笺
+    else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
     else if (document.body.classList.contains('scheme-s12')) {
         applySchemeTheme('scheme-s12');
         return;
     }
-    else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
     else theme = 'default';
     applySiteTheme(theme);
 }
