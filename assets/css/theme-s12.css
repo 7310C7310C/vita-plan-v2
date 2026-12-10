@@ -358,8 +358,9 @@ body.scheme-s12 #weekly-view.page-entering {
 
 
 /* ==========================================================================
-   Christmas on s12 · 圣诞主题（以圆笺为基）
-   保留圆笺的纸张、胶囊卡片、圆形控件与动效；只叠加圣诞色与装饰。
+   Christmas on s12 · 圣诞主题（以圆笺为基，红主绿辅）
+   保留圆笺的纸张、胶囊卡片、圆形控件与动效；红为按钮/标题/周卡主色，
+   松绿留给分类标签、标题树与雪花点缀，金色作描边。
    ========================================================================== */
 html:has(body.scheme-s12.christmas-theme) { background-color: #f7f1e4; }
 
@@ -381,7 +382,7 @@ body.scheme-s12.christmas-theme::before {
 }
 body.scheme-s12.christmas-theme .container { position: relative; z-index: 2; }
 body.scheme-s12.christmas-theme .main-title {
-    color: #1f4d36;
+    color: #a83232;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -399,10 +400,10 @@ body.scheme-s12.christmas-theme .search-input {
     color: #4a3a2a;
 }
 body.scheme-s12.christmas-theme .search-input:focus {
-    border-color: #1f4d36;
-    box-shadow: 0 0 0 3px rgba(31, 77, 54, 0.12);
+    border-color: #a83232;
+    box-shadow: 0 0 0 3px rgba(168, 50, 50, 0.12);
 }
-body.scheme-s12.christmas-theme .search-icon { color: #1f4d36; }
+body.scheme-s12.christmas-theme .search-icon { color: #a83232; }
 body.scheme-s12.christmas-theme .version-select {
     border-color: #d8c49a;
     background: #fffaf0;
@@ -413,11 +414,11 @@ body.scheme-s12.christmas-theme .version-preference { color: #6b5a44; }
 /* 本周歌曲：深松绿 + 金边，仍是圆笺的 32px 大卡片 */
 body.scheme-s12.christmas-theme #weeklyButton.category-card {
     border-color: #c9a24b;
-    background: linear-gradient(180deg, #2f5a42 0%, #234532 100%);
-    box-shadow: 0 2px 0 #173525, 0 10px 22px rgba(23, 53, 37, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    background: linear-gradient(180deg, #a83232 0%, #7f2323 100%);
+    box-shadow: 0 2px 0 #6f1f1f, 0 10px 22px rgba(127, 35, 35, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme #weeklyButton.category-card:hover {
-    box-shadow: 0 3px 0 #173525, 0 14px 28px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    box-shadow: 0 3px 0 #6f1f1f, 0 14px 28px rgba(127, 35, 35, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 body.scheme-s12.christmas-theme #weeklyButton h2 { color: #fdf6e3; }
 body.scheme-s12.christmas-theme #weeklyButton .update-date { color: #e6c97e; }
@@ -435,11 +436,11 @@ body.scheme-s12.christmas-theme #songsContainer .category-card:hover {
     box-shadow: 0 2px 0 #c9a24b, 0 7px 15px rgba(74, 58, 42, 0.1), inset 0 1px 0 rgba(255, 252, 242, 0.9);
 }
 body.scheme-s12.christmas-theme .categories-list .category-card h2,
-body.scheme-s12.christmas-theme #songsContainer .category-card h2 { color: #1f4d36; }
+body.scheme-s12.christmas-theme #songsContainer .category-card h2 { color: #a83232; }
 body.scheme-s12.christmas-theme .categories-list .category-card p,
-body.scheme-s12.christmas-theme #songsContainer .category-card p { color: #8a6a3a; }
+body.scheme-s12.christmas-theme #songsContainer .category-card p { color: #2f5a42; }
 body.scheme-s12.christmas-theme #categoryTitle,
-body.scheme-s12.christmas-theme #weeklyTitle { color: #1f4d36; }
+body.scheme-s12.christmas-theme #weeklyTitle { color: #a83232; }
 
 /* 歌曲胶囊 */
 body.scheme-s12.christmas-theme .song-item {
@@ -460,38 +461,38 @@ body.scheme-s12.christmas-theme .song-category {
     color: #2f5a42;
 }
 
-/* 圆钮 / 返回键：松绿 + 金边 + 米金图标 */
+/* 圆钮 / 返回键：圣诞红 + 金边 + 米金图标 */
 body.scheme-s12.christmas-theme .language-button,
 body.scheme-s12.christmas-theme .history-button,
 body.scheme-s12.christmas-theme .history-panel-close {
     border: 0;
-    background-color: #2f5a42;
-    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    background-color: #a83232;
+    background-image: linear-gradient(180deg, #b03a3a 0%, #862525 100%);
     color: #f6e4ad;
-    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(23, 53, 37, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(127, 35, 35, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme .language-button:hover,
 body.scheme-s12.christmas-theme .history-button:hover,
 body.scheme-s12.christmas-theme .history-panel-close:hover {
-    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
-    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 5px rgba(23, 53, 37, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    background-image: linear-gradient(180deg, #bd4444 0%, #932d2d 100%);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 5px rgba(127, 35, 35, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 body.scheme-s12.christmas-theme .language-button:active,
 body.scheme-s12.christmas-theme .history-button:active,
 body.scheme-s12.christmas-theme .history-panel-close:active {
-    background-image: linear-gradient(180deg, #234532 0%, #1c3828 100%);
+    background-image: linear-gradient(180deg, #862525 0%, #6f1f1f 100%);
     box-shadow: inset 0 0 0 1px #c9a24b, inset 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 body.scheme-s12.christmas-theme .back-button {
     border-color: #c9a24b;
-    background-color: #2f5a42;
-    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    background-color: #a83232;
+    background-image: linear-gradient(180deg, #b03a3a 0%, #862525 100%);
     color: #f6e4ad;
-    box-shadow: 0 1px 0 #173525, 0 3px 8px rgba(23, 53, 37, 0.12), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    box-shadow: 0 1px 0 #6f1f1f, 0 3px 8px rgba(127, 35, 35, 0.12), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme .back-button:hover {
-    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
-    box-shadow: 0 2px 0 #173525, 0 7px 15px rgba(23, 53, 37, 0.16), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    background-image: linear-gradient(180deg, #bd4444 0%, #932d2d 100%);
+    box-shadow: 0 2px 0 #6f1f1f, 0 7px 15px rgba(127, 35, 35, 0.16), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 
 /* 历史面板 / 版本弹窗保持圆笺纸卡，只换圣诞描边 */
@@ -505,18 +506,18 @@ body.scheme-s12.christmas-theme .history-panel-container.show {
 }
 body.scheme-s12.christmas-theme .history-panel-header,
 body.scheme-s12.christmas-theme .history-tab-container { border-bottom-color: #d8c49a; }
-body.scheme-s12.christmas-theme .history-panel-title { color: #1f4d36; }
+body.scheme-s12.christmas-theme .history-panel-title { color: #a83232; }
 body.scheme-s12.christmas-theme .history-tab { color: #6b5a44; }
-body.scheme-s12.christmas-theme .history-tab.active { color: #1f4d36; }
+body.scheme-s12.christmas-theme .history-tab.active { color: #a83232; }
 
-body.scheme-s12.christmas-theme #version-modal { background: rgba(31, 77, 54, 0.32); }
+body.scheme-s12.christmas-theme #version-modal { background: rgba(168, 50, 50, 0.32); }
 body.scheme-s12.christmas-theme .version-modal-card {
     border-color: #d8c49a;
     background-color: #fffaf0;
     background-image: linear-gradient(180deg, #fffdf7 0%, #f4e9d4 100%);
-    box-shadow: 0 2px 0 #d8c49a, 0 20px 40px rgba(31, 77, 54, 0.18), inset 0 1px 0 rgba(255, 252, 242, 0.9);
+    box-shadow: 0 2px 0 #d8c49a, 0 20px 40px rgba(127, 35, 35, 0.18), inset 0 1px 0 rgba(255, 252, 242, 0.9);
 }
-body.scheme-s12.christmas-theme #modalVersionTitle { color: #1f4d36; }
+body.scheme-s12.christmas-theme #modalVersionTitle { color: #a83232; }
 body.scheme-s12.christmas-theme .modal-version-btn {
     border-color: #d8c49a;
     background-color: #f5ecd9;
@@ -528,24 +529,65 @@ body.scheme-s12.christmas-theme .modal-version-btn:hover {
 }
 body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn {
     border-color: #c9a24b;
-    background-color: #2f5a42;
-    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    background-color: #a83232;
+    background-image: linear-gradient(180deg, #b03a3a 0%, #862525 100%);
     color: #fdf6e3;
-    box-shadow: 0 2px 0 #173525, 0 12px 24px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.14);
+    box-shadow: 0 2px 0 #6f1f1f, 0 12px 24px rgba(127, 35, 35, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.14);
 }
 body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn:hover {
-    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+    background-image: linear-gradient(180deg, #bd4444 0%, #932d2d 100%);
 }
 
-/* 白雪改为金/红可见；emoji 装饰加轻微阴影 */
+/* 雪花以金为主，每 3 片一片松绿作为绿辅；emoji 装饰加轻微阴影 */
 body.scheme-s12.christmas-theme .snowflake { color: #c9a24b; opacity: 0.55; }
+body.scheme-s12.christmas-theme .snowflake:nth-child(3n) { color: #2f5a42; }
 body.scheme-s12.christmas-theme .christmas-decoration {
     filter: drop-shadow(0 2px 4px rgba(74, 58, 42, 0.18));
 }
 
-/* 小屏隐藏四角固定 emoji 装饰，避免压住标题/卡片；保留标题树与雪花 */
+/* 小屏保留四角 emoji：缩小、贴近边缘，并让层级低于按钮/历史面板/查看器 */
 @media (max-width: 1200px) {
-    body.scheme-s12.christmas-theme .christmas-decoration { display: none !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration {
+        display: block !important;
+        font-size: 1.15rem !important;
+        opacity: 0.82;
+        z-index: 90;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-left {
+        top: 70px !important;
+        left: 10px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-right {
+        top: 70px !important;
+        right: 10px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-left {
+        bottom: 12px !important;
+        left: 12px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-right {
+        bottom: 12px !important;
+        right: 12px !important;
+    }
+}
+@media (max-width: 380px) {
+    body.scheme-s12.christmas-theme .christmas-decoration { font-size: 1rem !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-left {
+        top: 74px !important;
+        left: 6px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-right {
+        top: 74px !important;
+        right: 6px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-left {
+        bottom: 8px !important;
+        left: 8px !important;
+    }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-right {
+        bottom: 8px !important;
+        right: 8px !important;
+    }
 }
 @media (max-width: 380px) {
     body.scheme-s12.christmas-theme .main-title {

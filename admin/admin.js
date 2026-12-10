@@ -343,7 +343,8 @@ const github = {
 const SITE_THEME_LABELS = {
     default: '默认主题',
     s12: '圆笺主题',
-    christmas: '圣诞主题'
+    christmas: '圣诞主题（红绿）',
+    'christmas-classic': '圣诞经典（旧版）'
 };
 
 /* 从 index.html 的 body class 读取当前主题 */
@@ -351,15 +352,18 @@ function themeFromHtml(html) {
     const m = String(html || '').match(
         /<body\b[^>]*\bclass\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s>]+))/i);
     const cls = m ? (m[2] !== undefined ? m[2] : m[3]) : '';
-    // 圣诞主题以圆笺为基，会同时带 scheme-s12 + christmas-theme，先判圣诞
-    if (/(^|\s)christmas-theme(\s|$)/.test(cls)) return 'christmas';
+    // 新圣诞带 scheme-s12 + christmas-theme；经典圣诞只有 christmas-theme
+    if (/(^|\s)christmas-theme(\s|$)/.test(cls)) {
+        return /(^|\s)scheme-s12(\s|$)/.test(cls) ? 'christmas' : 'christmas-classic';
+    }
     if (/(^|\s)scheme-s12(\s|$)/.test(cls)) return 's12';
     return 'default';
 }
 
 /* 把主题写进 index.html/404.html 的 body class，保留其他 class */
 function setThemeInHtml(html, theme) {
-    const normalized = (theme === 's12' || theme === 'christmas') ? theme : 'default';
+    const normalized = (theme === 's12' || theme === 'christmas' || theme === 'christmas-classic')
+        ? theme : 'default';
     return String(html).replace(/<body\b([^>]*)>/i, function(_, attrs) {
         let existing = '';
         let cleaned = attrs.replace(
@@ -374,10 +378,13 @@ function setThemeInHtml(html, theme) {
         if (normalized === 's12') {
             classes = classes ? classes + ' scheme-theme scheme-s12' : 'scheme-theme scheme-s12';
         } else if (normalized === 'christmas') {
-            // 圣诞以圆笺为基：同时写 scheme-theme scheme-s12 + christmas-theme
+            // 新圣诞以圆笺为基：同时写 scheme-theme scheme-s12 + christmas-theme
             classes = classes
                 ? classes + ' scheme-theme scheme-s12 christmas-theme'
                 : 'scheme-theme scheme-s12 christmas-theme';
+        } else if (normalized === 'christmas-classic') {
+            // 经典圣诞：只写 christmas-theme，保留旧深绿红卡
+            classes = classes ? classes + ' christmas-theme' : 'christmas-theme';
         }
         cleaned = cleaned.replace(/\s+$/, '');
         return '<body' + cleaned + (classes ? ' class="' + classes + '"' : '') + '>';
@@ -415,7 +422,7 @@ const appState = {
     originalSongsJsonSha: null,
     pendingImageOps: [],          // { type: 'add'|'delete', filename, data (base64) }
     pendingChanges: [],           // 人类可读的变更描述
-    siteTheme: 'default',         // 站点主题：default | christmas
+    siteTheme: 'default',         // 站点主题：default | s12 | christmas | christmas-classic
     lastCommitSha: null,
     lastCommitMessage: null,
     imageFileCache: null,         // GitHub 上 img/ 的文件列表缓存
@@ -482,7 +489,8 @@ async function restoreWorkingState() {
     if (typeof saved.script === 'string') appState.workingScriptJs = saved.script;
     if (typeof saved.index === 'string') appState.workingIndexHtml = saved.index;
     const restoredTheme = saved.siteTheme || (saved.christmasTheme ? 'christmas' : 'default');
-    appState.siteTheme = (restoredTheme === 's12' || restoredTheme === 'christmas') ? restoredTheme : 'default';
+    appState.siteTheme = ['s12', 'christmas', 'christmas-classic'].includes(restoredTheme)
+        ? restoredTheme : 'default';
     showToast('已恢复未发布的本地更改', '');
 }
 
@@ -3048,17 +3056,18 @@ function saveWeeklySongs() {
 
 // ==================== 网站设置 ====================
 function renderSettings() {
-    if (appState.siteTheme !== 's12' && appState.siteTheme !== 'christmas') appState.siteTheme = 'default';
+    if (!['s12', 'christmas', 'christmas-classic'].includes(appState.siteTheme)) appState.siteTheme = 'default';
     $('settingsContainer').innerHTML = `
         <div class="setting-item">
             <div class="setting-item-left">
                 <div class="setting-item-label">🎨 站点主题</div>
-                <div class="setting-item-desc">切换全站外观；发布后生效。圆笺为原版米色/棕色的胶囊列表方案；圣诞主题以圆笺为基，叠加雪花与圣诞树装饰。</div>
+                <div class="setting-item-desc">切换全站外观；发布后生效。圆笺为米色/棕色胶囊方案；圣诞（红绿）以圆笺为基、红主绿辅；圣诞经典保留旧版深绿底红卡。</div>
             </div>
             <select class="form-select" id="themeSelect" aria-label="站点主题" style="width:172px;flex:0 0 auto;">
                 <option value="default" ${appState.siteTheme === 'default' ? 'selected' : ''}>默认主题</option>
                 <option value="s12" ${appState.siteTheme === 's12' ? 'selected' : ''}>圆笺主题</option>
-                <option value="christmas" ${appState.siteTheme === 'christmas' ? 'selected' : ''}>圣诞主题</option>
+                <option value="christmas" ${appState.siteTheme === 'christmas' ? 'selected' : ''}>圣诞（红绿）</option>
+                <option value="christmas-classic" ${appState.siteTheme === 'christmas-classic' ? 'selected' : ''}>圣诞经典</option>
             </select>
         </div>
         <div class="setting-item">
@@ -3292,7 +3301,8 @@ async function doActualPublish(commitMsg, newVersion, latestSha) {
         }
         indexContent = indexContent.replace(/assets\/js\/script\.js\?v=[^"]*/, `assets/js/script.js?v=${newVersion}`);
         indexContent = indexContent.replace(/assets\/css\/style\.css\?v=[^"]*/, `assets/css/style.css?v=${newVersion}`);
-        const publishTheme = (appState.siteTheme === 's12' || appState.siteTheme === 'christmas') ? appState.siteTheme : 'default';
+        const publishTheme = ['s12', 'christmas', 'christmas-classic'].includes(appState.siteTheme)
+            ? appState.siteTheme : 'default';
         indexContent = prepareIndexTheme(indexContent, publishTheme, newVersion);
 
         // 4. 更新 index.html 的站点主题（默认/圣诞）

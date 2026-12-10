@@ -856,6 +856,8 @@ def main() -> int:
                     ['<html><body data-x="1" class="foo christmas-theme bar"><main></main></body></html>', 'christmas'],
                     ['<html><body class="scheme-theme scheme-s12"><main></main></body></html>', 'default'],
                     ['<html><body class="scheme-theme scheme-s12"><main></main></body></html>', 's12'],
+                    ['<html><body><main></main></body></html>', 'christmas-classic'],
+                    ['<html><body class="scheme-theme scheme-s12 christmas-theme"><main></main></body></html>', 'christmas-classic'],
                 ];
                 return cases.map(([html, theme]) => {
                     const out = setThemeInHtml(html, theme);
@@ -865,7 +867,8 @@ def main() -> int:
         )
         check([c["back"] for c in theme_cases] ==
               ["default", "christmas", "s12", "default", "default", "christmas", "christmas",
-               "default", "default", "christmas", "default", "s12"],
+               "default", "default", "christmas", "default", "s12",
+               "christmas-classic", "christmas-classic"],
               f"setThemeInHtml/themeFromHtml round-trip failed: {theme_cases}")
         check("scheme-theme scheme-s12" in theme_cases[2]["out"],
               f"s12 theme must add scheme classes: {theme_cases[2]}")
@@ -881,6 +884,10 @@ def main() -> int:
               f"other body attrs/classes must be preserved and christmas must keep s12 base: {theme_cases[9]}")
         check("magazine-theme" not in theme_cases[6]["out"] and "scheme-s12" not in theme_cases[10]["out"],
               f"old theme classes must be cleared on publish: {theme_cases}")
+        check("christmas-theme" in theme_cases[12]["out"] and "scheme-s12" not in theme_cases[12]["out"],
+              f"classic christmas must write only christmas-theme: {theme_cases[12]}")
+        check("scheme-s12" not in theme_cases[13]["out"] and "christmas-theme" in theme_cases[13]["out"],
+              f"classic publish must downgrade a new-christmas body: {theme_cases[13]}")
 
         prepared = page2.evaluate(
             """() => {
@@ -902,7 +909,7 @@ def main() -> int:
                 m.classList.add('active');
                 const ov = document.getElementById('mainLoadingOverlay');
                 if (ov) ov.style.display = 'none';
-                appState.originalIndexHtml = '<html><body class="christmas-theme"></body></html>';
+                appState.originalIndexHtml = '<html><body class="scheme-theme scheme-s12 christmas-theme"></body></html>';
                 appState.workingIndexHtml = appState.originalIndexHtml;
                 appState.siteTheme = themeFromHtml(appState.originalIndexHtml);
                 appState.pendingChanges = [];
@@ -915,8 +922,8 @@ def main() -> int:
         check(page2.input_value("#themeSelect") == "christmas",
               "admin theme select must reflect the current Christmas theme")
         check(page2.evaluate("() => [...document.querySelectorAll('#themeSelect option')].map(o => o.value)") ==
-              ["default", "s12", "christmas"],
-              "admin theme select must only offer default/s12/christmas")
+              ["default", "s12", "christmas", "christmas-classic"],
+              "admin theme select must offer default/s12/christmas/classic")
         page2.select_option("#themeSelect", "s12")
         page2.wait_for_timeout(250)
         changed = page2.evaluate(
@@ -932,6 +939,21 @@ def main() -> int:
         )
         check(reverted["theme"] == "christmas" and reverted["pending"] == 0,
               f"admin theme net-zero detection failed: {reverted}")
+
+        # 经典圣诞 HTML 必须读成 christmas-classic，并在下拉中选中
+        page2.evaluate("""() => {
+            appState.originalIndexHtml = '<html><body class="christmas-theme"></body></html>';
+            appState.workingIndexHtml = appState.originalIndexHtml;
+            appState.siteTheme = themeFromHtml(appState.originalIndexHtml);
+            appState.pendingChanges = [];
+            appState.pendingImageOps = [];
+            renderSettings();
+        }""")
+        page2.wait_for_timeout(200)
+        check(page2.evaluate("() => appState.siteTheme") == "christmas-classic",
+              "classic christmas body must be read as christmas-classic")
+        check(page2.input_value("#themeSelect") == "christmas-classic",
+              "admin theme select must reflect the classic Christmas theme")
 
         # 旧版圣诞开关草稿：回退到默认主题时必须清掉 settings:christmas
         page2.evaluate("""() => {
@@ -975,18 +997,22 @@ def main() -> int:
         theme = page.evaluate(
             """() => ({
                 fromChristmas: themeFromHtml('<body class="scheme-theme scheme-s12 christmas-theme">'),
+                fromClassic: themeFromHtml('<body class="christmas-theme">'),
                 fromS12: themeFromHtml('<body class="scheme-theme scheme-s12">'),
                 fromDefault: themeFromHtml('<body class="x">'),
                 outChristmas: setThemeInHtml('<body class="x">', 'christmas'),
+                outClassic: setThemeInHtml('<body class="scheme-theme scheme-s12 christmas-theme">', 'christmas-classic'),
                 outS12: setThemeInHtml('<body class="x">', 's12'),
                 outDefault: setThemeInHtml('<body class="scheme-theme scheme-s12 christmas-theme">', 'default')
             })"""
         )
-        check(theme["fromChristmas"] == "christmas" and theme["fromS12"] == "s12"
-              and theme["fromDefault"] == "default",
-              f"themeFromHtml must detect christmas before s12: {theme}")
+        check(theme["fromChristmas"] == "christmas" and theme["fromClassic"] == "christmas-classic"
+              and theme["fromS12"] == "s12" and theme["fromDefault"] == "default",
+              f"themeFromHtml must distinguish new/classic christmas and s12: {theme}")
         check("scheme-s12" in theme["outChristmas"] and "christmas-theme" in theme["outChristmas"],
               f"publishing christmas must keep the s12 base classes: {theme}")
+        check("scheme-s12" not in theme["outClassic"] and "christmas-theme" in theme["outClassic"],
+              f"publishing classic christmas must drop the s12 base: {theme}")
         check("scheme-s12" in theme["outS12"] and "christmas-theme" not in theme["outS12"],
               f"publishing s12 must not add christmas-theme: {theme}")
         check("scheme-s12" not in theme["outDefault"] and "christmas-theme" not in theme["outDefault"],

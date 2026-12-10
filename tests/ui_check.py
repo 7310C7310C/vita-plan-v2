@@ -216,7 +216,7 @@ def theme_checks(browser) -> None:
 
     # 旧主题/旧方案链接不再保留，直接回落默认
     for q in ("?theme=magazine", "?theme=warm", "?theme=serene", "?theme=editorial",
-              "?theme=amber", "?theme=qinglan", "?theme=2", "?theme=s1", "?theme=s20"):
+              "?theme=amber", "?theme=qinglan", "?theme=3", "?theme=s1", "?theme=s20"):
         ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
         page = ctx.new_page()
         page.goto(BASE + q, wait_until="load", timeout=60000)
@@ -248,8 +248,25 @@ def theme_checks(browser) -> None:
     )
     if not card or "999px" not in card["radius"]:
         fail(f"christmas: must use s12 pill cards: {card}")
-    if not card or "31, 77, 54" not in card["title"]:
-        fail(f"christmas: main title should be pine green on s12 base: {card}")
+    if not card or "168, 50, 50" not in card["title"]:
+        fail(f"christmas: main title should be Christmas red on s12 base: {card}")
+    reds = page.evaluate(
+        """() => {
+            const card = document.querySelector('#categoriesContainer .category-card');
+            const p = card ? card.querySelector('p') : null;
+            return {
+                weekly: getComputedStyle(document.getElementById('weeklyButton')).backgroundImage,
+                round: getComputedStyle(document.getElementById('historyButton')).backgroundColor,
+                count: p ? getComputedStyle(p).color : '',
+            };
+        }"""
+    )
+    if "168, 50, 50" not in reds["weekly"] or "47, 90, 66" in reds["weekly"]:
+        fail(f"christmas: weekly card must be red-primary, green only as accent: {reds}")
+    if reds["round"] != "rgb(168, 50, 50)":
+        fail(f"christmas: round controls must be red-primary: {reds}")
+    if reds["count"] != "rgb(47, 90, 66)":
+        fail(f"christmas: card counts must use pine green as the secondary accent: {reds}")
     surface = page.evaluate(
         """() => {
             const body = getComputedStyle(document.body);
@@ -280,8 +297,8 @@ def theme_checks(browser) -> None:
     )
     if "26, 71, 42" in panel["bg"] or "26, 71, 42" in panel["bgc"]:
         fail(f"christmas: history panel must not use the old dark-green base: {panel}")
-    if panel["title"] != "rgb(31, 77, 54)":
-        fail(f"christmas: history panel title should stay pine green: {panel}")
+    if panel["title"] != "rgb(168, 50, 50)":
+        fail(f"christmas: history panel title should be Christmas red: {panel}")
     page.click('#historyPanelClose')
     page.wait_for_timeout(300)
     if page.locator(".snowflake-container").count() != 1:
@@ -294,6 +311,88 @@ def theme_checks(browser) -> None:
     page.wait_for_timeout(200)
     if page.locator(".christmas-decoration").count() != 4 or page.locator(".snowflake-container").count() != 1:
         fail("christmas: repeated initTheme must not duplicate decorations")
+    ctx.close()
+
+    # 窄屏：四角 emoji 仍需可见，缩小贴边且不压标题/固定圆钮
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                              has_touch=True, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    narrow = page.evaluate(
+        """() => {
+            const rect = (el) => { const r = el.getBoundingClientRect();
+                return {l: r.left, t: r.top, r: r.right, b: r.bottom}; };
+            const hit = (a, b) => !(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t);
+            const decos = [...document.querySelectorAll('.christmas-decoration')];
+            const title = document.querySelector('.main-title');
+            const range = document.createRange(); range.selectNodeContents(title);
+            const titleRect = rect(range);
+            const lang = rect(document.getElementById('languageButton'));
+            const hist = rect(document.getElementById('historyButton'));
+            return {n: decos.length,
+                    shown: decos.every((d) => getComputedStyle(d).display !== 'none'),
+                    inside: decos.every((d) => { const r = d.getBoundingClientRect();
+                        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }),
+                    overlapTitle: decos.some((d) => hit(rect(d), titleRect)),
+                    overlapFixed: decos.some((d) => hit(rect(d), lang) || hit(rect(d), hist)),
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    cls: document.body.className};
+        }"""
+    )
+    if narrow["n"] != 4 or not narrow["shown"] or not narrow["inside"]:
+        fail(f"christmas 390px: all four corner emoji must stay visible in viewport: {narrow}")
+    if narrow["overlapTitle"] or narrow["overlapFixed"]:
+        fail(f"christmas 390px: corner emoji must not cover title or fixed round buttons: {narrow}")
+    if narrow["overflow"]:
+        fail(f"christmas 390px: decorations must not add horizontal overflow: {narrow}")
+    ctx.close()
+
+    # 经典圣诞：旧版深绿底 + 红卡 + 金标题；与新圣诞互斥
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=2", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    classic = page.evaluate(
+        """() => {
+            const body = getComputedStyle(document.body);
+            const title = getComputedStyle(document.querySelector('.main-title')).color;
+            const card = document.querySelector('#categoriesContainer .category-card');
+            const cs = card ? getComputedStyle(card) : null;
+            return {cls: document.body.className, theme: document.body.dataset.siteTheme,
+                    bg: body.backgroundImage, title: title,
+                    radius: cs ? cs.borderRadius : '', cardBg: cs ? cs.backgroundImage : '',
+                    deco: document.querySelectorAll('.christmas-decoration').length,
+                    snow: document.querySelectorAll('.snowflake-container').length,
+                    trees: document.querySelectorAll('.main-title .christmas-tree-left').length};
+        }"""
+    )
+    if "christmas-theme" not in classic["cls"] or "scheme-theme" in classic["cls"] or "scheme-s12" in classic["cls"]:
+        fail(f"classic christmas must be the old standalone theme (no s12 base): {classic}")
+    if classic["theme"] != "christmas-classic":
+        fail(f"classic christmas: data-site-theme not applied: {classic}")
+    if "26, 71, 42" not in classic["bg"]:
+        fail(f"classic christmas: old dark-green background missing: {classic}")
+    if classic["title"] != "rgb(255, 215, 0)":
+        fail(f"classic christmas: gold title missing: {classic}")
+    if "999px" in classic["radius"] or "178, 34, 34" not in classic["cardBg"]:
+        fail(f"classic christmas: old red square cards missing: {classic}")
+    if classic["deco"] < 4 or classic["snow"] != 1 or classic["trees"] != 1:
+        fail(f"classic christmas decorations missing: {classic}")
+    page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    off = page.evaluate("() => ({cls: document.body.className.trim(), theme: document.body.dataset.siteTheme, deco: document.querySelectorAll('.christmas-decoration').length})")
+    if off["theme"] != "default" or "christmas-theme" in off["cls"] or off["deco"]:
+        fail(f"classic christmas must be removable by ?theme=0: {off}")
+    page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    new = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
+    if new["theme"] != "christmas" or "scheme-s12" not in new["cls"]:
+        fail(f"?theme=1 must switch classic to the new s12 christmas: {new}")
     ctx.close()
 
 
@@ -503,6 +602,60 @@ def scheme_checks(browser) -> None:
         fail(f"published s12 must switch to christmas on s12 base via ?theme=1: {got}")
     if published_errors:
         fail("published s12 page errors: " + " | ".join(published_errors[:3]))
+    ctx.close()
+
+    # 后台发布经典圣诞：body 只有 christmas-theme（旧深绿红卡），无 query 也保持
+    published_classic_html = re.sub(
+        r'<body[^>]*>', '<body class="christmas-theme">', base_html, count=1)
+
+    def serve_published_classic(route):
+        if route.request.url.split("?")[0].rstrip("/") == BASE.rstrip("/"):
+            route.fulfill(status=200, content_type="text/html; charset=utf-8",
+                          body=published_classic_html)
+        else:
+            route.continue_()
+
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    classic_errors: list[str] = []
+    page.on("pageerror", lambda e: classic_errors.append(str(e)))
+    page.route("**/*", serve_published_classic)
+    page.goto(BASE, wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    got = page.evaluate(
+        """() => {
+            const card = document.querySelector('#categoriesContainer .category-card');
+            return {cls: document.body.className, theme: document.body.dataset.siteTheme,
+                    bg: getComputedStyle(document.body).backgroundImage,
+                    title: getComputedStyle(document.querySelector('.main-title')).color,
+                    radius: card ? getComputedStyle(card).borderRadius : '',
+                    deco: document.querySelectorAll('.christmas-decoration').length,
+                    snow: document.querySelectorAll('.snowflake-container').length};
+        }"""
+    )
+    if got["theme"] != "christmas-classic" or "scheme-s12" in got["cls"]:
+        fail(f"published classic christmas must stay classic without query: {got}")
+    if "26, 71, 42" not in got["bg"] or got["title"] != "rgb(255, 215, 0)":
+        fail(f"published classic christmas must keep old dark-green/gold look: {got}")
+    if "999px" in got["radius"]:
+        fail(f"published classic christmas must not use s12 pills: {got}")
+    if got["deco"] < 4 or got["snow"] != 1:
+        fail(f"published classic christmas decorations missing: {got}")
+    page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    upgraded = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
+    if upgraded["theme"] != "christmas" or "scheme-s12" not in upgraded["cls"]:
+        fail(f"published classic + ?theme=1 must preview the new christmas: {upgraded}")
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    back = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
+    if back["theme"] != "scheme" or "christmas-theme" in back["cls"]:
+        fail(f"published classic + ?theme=s12 must preview pure s12: {back}")
+    if classic_errors:
+        fail("published classic christmas page errors: " + " | ".join(classic_errors[:3]))
     ctx.close()
 
     # 后台发布圣诞后的静态 HTML：body 同时带 scheme-theme scheme-s12 christmas-theme

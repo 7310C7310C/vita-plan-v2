@@ -804,8 +804,8 @@ function isV2DeepLink() {
     } catch (e) { return false; }
 }
 
-// 站点主题：默认 / 圆笺 / 圣诞（圣诞以圆笺为基）
-// 切换只改 body class；圆笺与圣诞共用 theme-s12.css，圣诞额外叠加 christmas-theme。
+// 站点主题：默认 / 圆笺 / 圣诞（新，以圆笺为基） / 圣诞经典（旧深绿红卡）
+// 切换只改 body class；新圣诞与圆笺共用 theme-s12.css，经典圣诞只带 christmas-theme。
 const SCHEME_CLASSES = ['scheme-s12'];
 
 function clearSchemeTheme() {
@@ -824,27 +824,30 @@ function applySchemeTheme(scheme) {
 }
 
 function applySiteTheme(theme) {
-    const normalized = theme === 'christmas' ? 'christmas' : 'default';
+    const normalized = (theme === 'christmas' || theme === 'christmas-classic') ? theme : 'default';
     clearSchemeTheme();
     document.body.classList.remove('christmas-theme', 'magazine-theme', 'warm-theme',
         'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme');
     if (normalized === 'christmas') {
-        // 圣诞主题以圆笺为基：保留 scheme-theme/scheme-s12，再叠加 christmas-theme。
+        // 新圣诞以圆笺为基：保留 scheme-theme/scheme-s12，再叠加 christmas-theme。
         document.body.classList.add('scheme-theme', 'scheme-s12', 'christmas-theme');
-        // 重复调用时不要叠加装饰或第二个雪花 interval
-        if (!document.querySelector('.christmas-decoration') &&
-            !document.querySelector('.snowflake-container')) {
-            addChristmasDecorations();
-        }
-    } else {
+    } else if (normalized === 'christmas-classic') {
+        // 经典圣诞：旧版深绿底红卡，只带 christmas-theme，不叠加圆笺。
+        document.body.classList.add('christmas-theme');
+    }
+    if (normalized === 'default') {
         removeChristmasDecorations();
+    } else if (!document.querySelector('.christmas-decoration') &&
+               !document.querySelector('.snowflake-container')) {
+        // 重复调用时不要叠加装饰或第二个雪花 interval
+        addChristmasDecorations();
     }
     document.body.dataset.siteTheme = normalized;
     return normalized;
 }
 
 // 初始化主题设置
-// ?theme=s12 预览新方案；?theme=christmas|1 预览圣诞；?theme=default|0 关闭。
+// ?theme=s12 圆笺；?theme=christmas|1 新圣诞；?theme=classic|2 经典圣诞；?theme=default|0 关闭。
 // 无参数时沿用 HTML body 上的主题类（后台选择的结果）。
 function initTheme() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -855,9 +858,12 @@ function initTheme() {
     }
     let theme;
     if (themeParam === '1' || themeParam === 'christmas') theme = 'christmas';
+    else if (themeParam === '2' || themeParam === 'classic' || themeParam === 'christmas-classic') theme = 'christmas-classic';
     else if (themeParam === '0' || themeParam === 'default' || themeParam === 'off') theme = 'default';
-    // 圣诞主题同时带 scheme-s12；必须先判断 christmas，避免被当成纯圆笺
-    else if (document.body.classList.contains('christmas-theme')) theme = 'christmas';
+    // 新圣诞同时带 scheme-s12，经典圣诞只带 christmas-theme；先判圣诞再判圆笺
+    else if (document.body.classList.contains('christmas-theme')) {
+        theme = document.body.classList.contains('scheme-s12') ? 'christmas' : 'christmas-classic';
+    }
     else if (document.body.classList.contains('scheme-s12')) {
         applySchemeTheme('scheme-s12');
         return;
@@ -878,12 +884,12 @@ function addChristmasDecorations() {
     
     decorations.forEach((decoration, index) => {
         const decorElement = document.createElement('div');
-        decorElement.className = 'christmas-decoration';
+        decorElement.className = 'christmas-decoration deco-' + decoration.position;
         decorElement.textContent = decoration.emoji;
         decorElement.style.cssText = `
             position: fixed;
             font-size: 2rem;
-            z-index: 1000;
+            z-index: 90;
             pointer-events: none;
             animation: float 3s ease-in-out infinite;
             animation-delay: ${index * 0.5}s;
