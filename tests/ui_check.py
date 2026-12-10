@@ -315,8 +315,9 @@ def theme_checks(browser) -> None:
 
     # 窄屏：四角 emoji 仍需可见，缩小贴边且不压标题/固定圆钮
     def check_narrow(theme_q, width, height, label):
-        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
-                                  has_touch=True, service_workers="block")
+        mobile = width < 600
+        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=mobile,
+                                  has_touch=mobile, service_workers="block")
         page = ctx.new_page()
         page.goto(BASE + theme_q, wait_until="load", timeout=60000)
         wait_app(page)
@@ -355,27 +356,51 @@ def theme_checks(browser) -> None:
             ("?theme=1", 390, 844, "new 390px"),
             ("?theme=1", 320, 568, "new 320px"),
             ("?theme=2", 390, 844, "classic 390px"),
-            ("?theme=2", 320, 568, "classic 320px")):
+            ("?theme=2", 320, 568, "classic 320px"),
+            ("?theme=1", 1200, 900, "new 1200px"),
+            ("?theme=2", 1200, 900, "classic 1200px")):
         check_narrow(theme_q, width, height, label)
 
-    # 查看器打开时装饰必须隐藏（窄屏 display:block 不能压过 hide 类）
+    # 查看器打开时装饰必须隐藏（窄屏 display:block 不能压过 hide 类），new/classic 都要恢复
+    for theme_q, label in (("?theme=1", "new"), ("?theme=2", "classic")):
+        ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                                  has_touch=True, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + theme_q, wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        page.evaluate("hideChristmasDecorations()")
+        page.wait_for_timeout(100)
+        if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display === 'none')"):
+            fail(f"christmas {label}: hideChristmasDecorations must win over narrow-screen display:block")
+        page.evaluate("showChristmasDecorations()")
+        page.wait_for_timeout(100)
+        if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display !== 'none')"):
+            fail(f"christmas {label}: showChristmasDecorations must restore corner emoji")
+        ctx.close()
+
+    # 浏览器后退回分类：装饰必须恢复（不能停留在查看器的 hidden 类）
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
-    page.evaluate("hideChristmasDecorations()")
-    page.wait_for_timeout(100)
-    if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display === 'none')"):
-        fail("christmas: hideChristmasDecorations must win over narrow-screen display:block")
-    page.evaluate("showChristmasDecorations()")
-    page.wait_for_timeout(100)
-    if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display !== 'none')"):
-        fail("christmas: showChristmasDecorations must restore corner emoji")
-    ctx.close()
-
-    # 经典圣诞：旧版深绿底 + 红卡 + 金标题；与新圣诞互斥
+    page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+    page.wait_for_timeout(500)
+    page.locator('#songsContainer .song-item').first.click()
+    page.wait_for_timeout(900)
+    page.go_back()
+    page.wait_for_timeout(700)
+    restored = page.evaluate(
+        """() => ({
+            cat: getComputedStyle(document.getElementById('category-view')).display,
+            decos: [...document.querySelectorAll('.christmas-decoration')].map(d => getComputedStyle(d).display),
+            hidden: document.body.classList.contains('christmas-decor-hidden'),
+        })"""
+    )
+    if restored["cat"] != "block" or restored["hidden"] or not restored["decos"] or any(d == "none" for d in restored["decos"]):
+        fail(f"christmas: browser back to category must restore decorations: {restored}")
     ctx.close()
 
     # 经典圣诞：旧版深绿底 + 红卡 + 金标题；与新圣诞互斥

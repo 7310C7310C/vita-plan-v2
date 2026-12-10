@@ -827,7 +827,8 @@ function applySiteTheme(theme) {
     const normalized = (theme === 'christmas' || theme === 'christmas-classic') ? theme : 'default';
     clearSchemeTheme();
     document.body.classList.remove('christmas-theme', 'magazine-theme', 'warm-theme',
-        'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme');
+        'serene-theme', 'editorial-theme', 'amber-theme', 'qinglan-theme',
+        'christmas-decor-hidden');
     if (normalized === 'christmas') {
         // 新圣诞以圆笺为基：保留 scheme-theme/scheme-s12，再叠加 christmas-theme。
         document.body.classList.add('scheme-theme', 'scheme-s12', 'christmas-theme');
@@ -1430,6 +1431,7 @@ function showCategory(categoryName, skipHistoryPush) {
             document.getElementById('languageButton').style.display = 'none';
         });
         categoryTitle.textContent = t(categoryName, 'categories');
+        if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
         // 创建四个子分类：通用、甲年、乙年、丙年
         const subCategories = ["通用", "甲年", "乙年", "丙年"];
         // 将歌曲按标题分类
@@ -1482,6 +1484,7 @@ function showCategory(categoryName, skipHistoryPush) {
         historyButton.style.display = 'none';
         document.getElementById('languageButton').style.display = 'none';
     });
+    if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
 }
 
             // 新增函数：显示子分类下的歌曲
@@ -1554,6 +1557,7 @@ function showWeeklySongs() {
     
     // 重置预加载状态（当重新进入本周歌曲时）
     weeklySongsPreloaded = false;
+    if (document.body.classList.contains('christmas-theme')) showChristmasDecorations();
 }
 
 // 显示乐谱

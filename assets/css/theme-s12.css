@@ -554,11 +554,11 @@ body.scheme-s12.christmas-theme .christmas-decoration {
         z-index: 90;
     }
     body.scheme-s12.christmas-theme .christmas-decoration.deco-top-left {
-        top: 70px !important;
+        top: 78px !important;
         left: 10px !important;
     }
     body.scheme-s12.christmas-theme .christmas-decoration.deco-top-right {
-        top: 70px !important;
+        top: 78px !important;
         right: 10px !important;
     }
     body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-left {
@@ -608,11 +608,11 @@ body.scheme-s12.christmas-theme .christmas-decoration {
         z-index: 90;
     }
     body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-left {
-        top: 68px !important;
+        top: 78px !important;
         left: 4px !important;
     }
     body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-right {
-        top: 68px !important;
+        top: 78px !important;
         right: 4px !important;
     }
     body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-left {
