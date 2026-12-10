@@ -598,3 +598,55 @@ body.scheme-s12.christmas-theme .christmas-decoration {
     body.scheme-s12.christmas-theme .christmas-tree-left,
     body.scheme-s12.christmas-theme .christmas-tree-right { font-size: 0.95em; }
 }
+
+/* 经典圣诞窄屏：旧布局标题更高，四角 emoji 缩到边缘并避开固定圆钮 */
+@media (max-width: 1200px) {
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration {
+        display: block !important;
+        font-size: 1.15rem !important;
+        opacity: 0.82;
+        z-index: 90;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-left {
+        top: 68px !important;
+        left: 4px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-right {
+        top: 68px !important;
+        right: 4px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-left {
+        bottom: 4px !important;
+        left: 4px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-right {
+        bottom: 4px !important;
+        right: 4px !important;
+    }
+}
+@media (max-width: 380px) {
+    /* 旧版标题在 320 会占满整行，emoji 需缩到贴边才不压字 */
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration { font-size: 0.8rem !important; }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-left {
+        top: 70px !important;
+        left: 2px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-right {
+        top: 70px !important;
+        right: 2px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-left {
+        bottom: 2px !important;
+        left: 2px !important;
+    }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-right {
+        bottom: 2px !important;
+        right: 2px !important;
+    }
+}
+
+/* 查看器打开时 JS 会给 body 加类；选择器需压过窄屏 display:block 的优先级 */
+body.scheme-s12.christmas-theme.christmas-decor-hidden .christmas-decoration,
+body.christmas-theme.christmas-decor-hidden:not(.scheme-theme) .christmas-decoration {
+    display: none !important;
+}

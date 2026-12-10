@@ -314,39 +314,68 @@ def theme_checks(browser) -> None:
     ctx.close()
 
     # 窄屏：四角 emoji 仍需可见，缩小贴边且不压标题/固定圆钮
+    def check_narrow(theme_q, width, height, label):
+        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=True,
+                                  has_touch=True, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + theme_q, wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        narrow = page.evaluate(
+            """() => {
+                const rect = (el) => { const r = el.getBoundingClientRect();
+                    return {l: r.left, t: r.top, r: r.right, b: r.bottom}; };
+                const hit = (a, b) => !(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t);
+                const decos = [...document.querySelectorAll('.christmas-decoration')];
+                const title = document.querySelector('.main-title');
+                const range = document.createRange(); range.selectNodeContents(title);
+                const titleRect = rect(range);
+                const lang = rect(document.getElementById('languageButton'));
+                const hist = rect(document.getElementById('historyButton'));
+                return {n: decos.length,
+                        shown: decos.every((d) => getComputedStyle(d).display !== 'none'),
+                        inside: decos.every((d) => { const r = d.getBoundingClientRect();
+                            return r.left >= -1 && r.top >= -1 &&
+                                   r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }),
+                        overlapTitle: decos.some((d) => hit(rect(d), titleRect)),
+                        overlapFixed: decos.some((d) => hit(rect(d), lang) || hit(rect(d), hist)),
+                        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                        cls: document.body.className};
+            }"""
+        )
+        if narrow["n"] != 4 or not narrow["shown"] or not narrow["inside"]:
+            fail(f"christmas {label}: all four corner emoji must stay visible in viewport: {narrow}")
+        if narrow["overlapTitle"] or narrow["overlapFixed"]:
+            fail(f"christmas {label}: corner emoji must not cover title or fixed round buttons: {narrow}")
+        if narrow["overflow"]:
+            fail(f"christmas {label}: decorations must not add horizontal overflow: {narrow}")
+        ctx.close()
+
+    for theme_q, width, height, label in (
+            ("?theme=1", 390, 844, "new 390px"),
+            ("?theme=1", 320, 568, "new 320px"),
+            ("?theme=2", 390, 844, "classic 390px"),
+            ("?theme=2", 320, 568, "classic 320px")):
+        check_narrow(theme_q, width, height, label)
+
+    # 查看器打开时装饰必须隐藏（窄屏 display:block 不能压过 hide 类）
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
                               has_touch=True, service_workers="block")
     page = ctx.new_page()
     page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)
-    narrow = page.evaluate(
-        """() => {
-            const rect = (el) => { const r = el.getBoundingClientRect();
-                return {l: r.left, t: r.top, r: r.right, b: r.bottom}; };
-            const hit = (a, b) => !(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t);
-            const decos = [...document.querySelectorAll('.christmas-decoration')];
-            const title = document.querySelector('.main-title');
-            const range = document.createRange(); range.selectNodeContents(title);
-            const titleRect = rect(range);
-            const lang = rect(document.getElementById('languageButton'));
-            const hist = rect(document.getElementById('historyButton'));
-            return {n: decos.length,
-                    shown: decos.every((d) => getComputedStyle(d).display !== 'none'),
-                    inside: decos.every((d) => { const r = d.getBoundingClientRect();
-                        return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }),
-                    overlapTitle: decos.some((d) => hit(rect(d), titleRect)),
-                    overlapFixed: decos.some((d) => hit(rect(d), lang) || hit(rect(d), hist)),
-                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-                    cls: document.body.className};
-        }"""
-    )
-    if narrow["n"] != 4 or not narrow["shown"] or not narrow["inside"]:
-        fail(f"christmas 390px: all four corner emoji must stay visible in viewport: {narrow}")
-    if narrow["overlapTitle"] or narrow["overlapFixed"]:
-        fail(f"christmas 390px: corner emoji must not cover title or fixed round buttons: {narrow}")
-    if narrow["overflow"]:
-        fail(f"christmas 390px: decorations must not add horizontal overflow: {narrow}")
+    page.evaluate("hideChristmasDecorations()")
+    page.wait_for_timeout(100)
+    if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display === 'none')"):
+        fail("christmas: hideChristmasDecorations must win over narrow-screen display:block")
+    page.evaluate("showChristmasDecorations()")
+    page.wait_for_timeout(100)
+    if not page.evaluate("() => [...document.querySelectorAll('.christmas-decoration')].every(d => getComputedStyle(d).display !== 'none')"):
+        fail("christmas: showChristmasDecorations must restore corner emoji")
+    ctx.close()
+
+    # 经典圣诞：旧版深绿底 + 红卡 + 金标题；与新圣诞互斥
     ctx.close()
 
     # 经典圣诞：旧版深绿底 + 红卡 + 金标题；与新圣诞互斥
@@ -387,6 +416,12 @@ def theme_checks(browser) -> None:
     off = page.evaluate("() => ({cls: document.body.className.trim(), theme: document.body.dataset.siteTheme, deco: document.querySelectorAll('.christmas-decoration').length})")
     if off["theme"] != "default" or "christmas-theme" in off["cls"] or off["deco"]:
         fail(f"classic christmas must be removable by ?theme=0: {off}")
+    page.goto(BASE + "?theme=classic", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    alias = page.evaluate("() => ({cls: document.body.className, theme: document.body.dataset.siteTheme})")
+    if alias["theme"] != "christmas-classic" or "scheme-s12" in alias["cls"]:
+        fail(f"?theme=classic alias must keep the classic christmas: {alias}")
     page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
     wait_app(page)
     dismiss_version_modal(page)

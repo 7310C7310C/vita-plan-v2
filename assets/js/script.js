@@ -1000,6 +1000,7 @@ function createSnowflake(container, snowflakes) {
 
 // 隐藏圣诞装饰（在查看乐谱时）
 function hideChristmasDecorations() {
+    document.body.classList.add('christmas-decor-hidden');
     const decorations = document.querySelectorAll('.christmas-decoration');
     decorations.forEach(decor => {
         decor.style.display = 'none';
@@ -1020,6 +1021,7 @@ function hideChristmasDecorations() {
 
 // 显示圣诞装饰（离开乐谱查看时）
 function showChristmasDecorations() {
+    document.body.classList.remove('christmas-decor-hidden');
     const decorations = document.querySelectorAll('.christmas-decoration');
     decorations.forEach(decor => {
         decor.style.display = 'block';
@@ -1042,6 +1044,7 @@ function showChristmasDecorations() {
 
 // 移除圣诞装饰
 function removeChristmasDecorations() {
+    document.body.classList.remove('christmas-decor-hidden');
     const decorations = document.querySelectorAll('.christmas-decoration');
     decorations.forEach(decor => decor.remove());
     
