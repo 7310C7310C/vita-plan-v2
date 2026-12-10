@@ -333,6 +333,10 @@ def theme_checks(browser) -> None:
                 const titleRect = rect(range);
                 const lang = rect(document.getElementById('languageButton'));
                 const hist = rect(document.getElementById('historyButton'));
+                const buttonBottom = Math.max(lang.b, hist.b);
+                const topClear = decos
+                    .filter((d) => /deco-top/.test(d.className))
+                    .every((d) => parseFloat(getComputedStyle(d).top || '0') >= buttonBottom + 12);
                 return {n: decos.length,
                         shown: decos.every((d) => getComputedStyle(d).display !== 'none'),
                         inside: decos.every((d) => { const r = d.getBoundingClientRect();
@@ -340,6 +344,7 @@ def theme_checks(browser) -> None:
                                    r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }),
                         overlapTitle: decos.some((d) => hit(rect(d), titleRect)),
                         overlapFixed: decos.some((d) => hit(rect(d), lang) || hit(rect(d), hist)),
+                        topClear: topClear,
                         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                         cls: document.body.className};
             }"""
@@ -348,6 +353,8 @@ def theme_checks(browser) -> None:
             fail(f"christmas {label}: all four corner emoji must stay visible in viewport: {narrow}")
         if narrow["overlapTitle"] or narrow["overlapFixed"]:
             fail(f"christmas {label}: corner emoji must not cover title or fixed round buttons: {narrow}")
+        if not narrow["topClear"]:
+            fail(f"christmas {label}: top emoji must clear the float peak above the round buttons: {narrow}")
         if narrow["overflow"]:
             fail(f"christmas {label}: decorations must not add horizontal overflow: {narrow}")
         ctx.close()
@@ -357,6 +364,8 @@ def theme_checks(browser) -> None:
             ("?theme=1", 320, 568, "new 320px"),
             ("?theme=2", 390, 844, "classic 390px"),
             ("?theme=2", 320, 568, "classic 320px"),
+            ("?theme=1", 1024, 900, "new 1024px"),
+            ("?theme=2", 1024, 900, "classic 1024px"),
             ("?theme=1", 1200, 900, "new 1200px"),
             ("?theme=2", 1200, 900, "classic 1200px")):
         check_narrow(theme_q, width, height, label)

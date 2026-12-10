@@ -843,6 +843,7 @@ function applySiteTheme(theme) {
         // 重复调用时不要叠加装饰或第二个雪花 interval
         addChristmasDecorations();
     }
+    if (normalized !== 'default') showChristmasDecorations();
     document.body.dataset.siteTheme = normalized;
     return normalized;
 }
