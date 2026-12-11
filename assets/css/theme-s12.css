@@ -651,3 +651,18 @@ body.scheme-s12.christmas-theme.christmas-decor-hidden .christmas-decoration,
 body.christmas-theme.christmas-decor-hidden:not(.scheme-theme) .christmas-decoration {
     display: none !important;
 }
+
+/* ---------- 老 WebView：flex gap 不支持时用 margin 兜底 ----------
+   boot-theme.js 用真实 flex 布局探测，不支持时给 <html> 加 .no-flex-gap。
+   规则只在此时生效，现代浏览器仍用 gap，不会双倍间距。 */
+html.no-flex-gap body.scheme-s12 .categories-list > * + * { margin-top: 10px; }
+html.no-flex-gap body.scheme-s12 #category-view .songs-list > * + *,
+html.no-flex-gap body.scheme-s12 #weekly-view .songs-list > * + *,
+html.no-flex-gap body.scheme-s12 #searchResultsList > * + * { margin-top: 8px; }
+html.no-flex-gap body.scheme-s12 .history-panel-container .songs-list > * + * { margin-top: 8px; }
+html.no-flex-gap body.scheme-s12 #modalVersionBtnList > .modal-version-btn + .modal-version-btn {
+    margin-top: 14px !important;
+}
+html.no-flex-gap body.scheme-s12 .version-buttons > .version-button + .version-button {
+    margin-top: 5px;
+}

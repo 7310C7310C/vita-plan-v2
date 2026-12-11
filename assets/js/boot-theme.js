@@ -45,5 +45,20 @@
     b.dataset.siteTheme = 'default';
     return;
   }
+  /* 老 WebView 不支持 flex gap：用真实布局探测，交给 theme-s12.css 的 margin 兜底 */
+  try {
+    var probe = document.createElement('div');
+    probe.style.cssText = 'display:flex;flex-direction:column;gap:1px;position:absolute;left:-9999px;top:0;visibility:hidden';
+    var gapA = document.createElement('div');
+    var gapB = document.createElement('div');
+    gapA.style.cssText = gapB.style.cssText = 'height:0;width:0';
+    probe.appendChild(gapA);
+    probe.appendChild(gapB);
+    document.body.appendChild(probe);
+    var flexGap = probe.scrollHeight >= 1;
+    probe.remove();
+    if (!flexGap) document.documentElement.classList.add('no-flex-gap');
+  } catch (e) {}
+
   /* 未知参数：保持无主题类，交给页面脚本回退 */
 })();

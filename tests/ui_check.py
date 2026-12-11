@@ -373,6 +373,54 @@ def theme_checks(browser) -> None:
             ("?theme=2", 1200, 900, "classic 1200px")):
         check_narrow(theme_q, width, height, label)
 
+    # 老 WebView 无 flex gap：no-flex-gap 兜底必须产生间距（用 gap:0 模拟旧内核）
+    ctx = browser.new_context(viewport={"width": 1024, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    page.goto(BASE + "?theme=1", wait_until="load", timeout=60000)
+    wait_app(page)
+    if page.evaluate("document.documentElement.classList.contains('no-flex-gap')"):
+        fail("modern browser must not get the no-flex-gap fallback")
+    page.evaluate("document.documentElement.classList.add('no-flex-gap')")
+    page.add_style_tag(content=".categories-list,#modalVersionBtnList,.songs-list{gap:0 !important;row-gap:0 !important;}")
+    page.wait_for_timeout(150)
+    modal_gaps = page.evaluate(
+        """() => {
+            const els = [...document.querySelectorAll('#modalVersionBtnList .modal-version-btn')];
+            return els.slice(1, 4).map((e, i) => {
+                const prev = els[i].getBoundingClientRect(), cur = e.getBoundingClientRect();
+                return +(cur.top - prev.bottom).toFixed(1);
+            });
+        }"""
+    )
+    cat_gaps = page.evaluate(
+        """() => {
+            const els = [...document.querySelectorAll('#categoriesContainer .category-card')];
+            return els.slice(1, 4).map((e, i) => {
+                const prev = els[i].getBoundingClientRect(), cur = e.getBoundingClientRect();
+                return +(cur.top - prev.bottom).toFixed(1);
+            });
+        }"""
+    )
+    if any(g < 13 for g in modal_gaps):
+        fail(f"no-flex-gap: version modal buttons must keep ~14px spacing: {modal_gaps}")
+    if any(g < 9 for g in cat_gaps):
+        fail(f"no-flex-gap: category cards must keep ~10px spacing: {cat_gaps}")
+    dismiss_version_modal(page)
+    page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+    page.wait_for_timeout(500)
+    song_gaps = page.evaluate(
+        """() => {
+            const els = [...document.querySelectorAll('#songsContainer .song-item')];
+            return els.slice(1, 3).map((e, i) => {
+                const prev = els[i].getBoundingClientRect(), cur = e.getBoundingClientRect();
+                return +(cur.top - prev.bottom).toFixed(1);
+            });
+        }"""
+    )
+    if any(g < 7 for g in song_gaps):
+        fail(f"no-flex-gap: song items must keep ~8px spacing: {song_gaps}")
+    ctx.close()
+
     # 查看器打开时装饰必须隐藏（窄屏 display:block 不能压过 hide 类），new/classic 都要恢复
     for theme_q, label in (("?theme=1", "new"), ("?theme=2", "classic")):
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
