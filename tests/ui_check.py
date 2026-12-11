@@ -257,14 +257,17 @@ def theme_checks(browser) -> None:
             return {
                 weekly: getComputedStyle(document.getElementById('weeklyButton')).backgroundImage,
                 round: getComputedStyle(document.getElementById('historyButton')).backgroundColor,
+                favorite: getComputedStyle(document.getElementById('favoriteButton')).backgroundColor,
                 count: p ? getComputedStyle(p).color : '',
             };
         }"""
     )
-    if "47, 90, 66" not in reds["weekly"] or "168, 50, 50" in reds["weekly"]:
-        fail(f"christmas: weekly card must be pine green while other accents stay red: {reds}")
-    if reds["round"] != "rgb(168, 50, 50)":
-        fail(f"christmas: round controls must be red-primary: {reds}")
+    if "168, 50, 50" not in reds["weekly"] or "47, 90, 66" in reds["weekly"]:
+        fail(f"christmas: weekly card must stay red-primary: {reds}")
+    if reds["round"] != "rgb(47, 90, 66)":
+        fail(f"christmas: 中/En and history buttons must be pine green: {reds}")
+    if reds["favorite"] != "rgb(47, 90, 66)":
+        fail(f"christmas: favorite button must be pine green: {reds}")
     if reds["count"] != "rgb(47, 90, 66)":
         fail(f"christmas: card counts must use pine green as the secondary accent: {reds}")
     surface = page.evaluate(

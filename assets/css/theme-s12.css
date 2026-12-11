@@ -414,11 +414,11 @@ body.scheme-s12.christmas-theme .version-preference { color: #6b5a44; }
 /* 本周歌曲：深松绿 + 金边，仍是圆笺的 32px 大卡片 */
 body.scheme-s12.christmas-theme #weeklyButton.category-card {
     border-color: #c9a24b;
-    background: linear-gradient(180deg, #2f5a42 0%, #234532 100%);
-    box-shadow: 0 2px 0 #173525, 0 10px 22px rgba(23, 53, 37, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    background: linear-gradient(180deg, #a83232 0%, #7f2323 100%);
+    box-shadow: 0 2px 0 #6f1f1f, 0 10px 22px rgba(127, 35, 35, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme #weeklyButton.category-card:hover {
-    box-shadow: 0 3px 0 #173525, 0 14px 28px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    box-shadow: 0 3px 0 #6f1f1f, 0 14px 28px rgba(127, 35, 35, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 body.scheme-s12.christmas-theme #weeklyButton h2 { color: #fdf6e3; }
 body.scheme-s12.christmas-theme #weeklyButton .update-date { color: #e6c97e; }
@@ -461,27 +461,40 @@ body.scheme-s12.christmas-theme .song-category {
     color: #2f5a42;
 }
 
-/* 圆钮 / 返回键：圣诞红 + 金边 + 米金图标 */
+/* 圆钮：中/En、历史、收藏键为松绿 + 金边 + 米金图标（红主绿辅的绿辅） */
 body.scheme-s12.christmas-theme .language-button,
 body.scheme-s12.christmas-theme .history-button,
 body.scheme-s12.christmas-theme .history-panel-close {
     border: 0;
-    background-color: #a83232;
-    background-image: linear-gradient(180deg, #b03a3a 0%, #862525 100%);
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
     color: #f6e4ad;
-    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(127, 35, 35, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(23, 53, 37, 0.25), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme .language-button:hover,
 body.scheme-s12.christmas-theme .history-button:hover,
 body.scheme-s12.christmas-theme .history-panel-close:hover {
-    background-image: linear-gradient(180deg, #bd4444 0%, #932d2d 100%);
-    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 5px rgba(127, 35, 35, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 5px rgba(23, 53, 37, 0.28), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 body.scheme-s12.christmas-theme .language-button:active,
 body.scheme-s12.christmas-theme .history-button:active,
 body.scheme-s12.christmas-theme .history-panel-close:active {
-    background-image: linear-gradient(180deg, #862525 0%, #6f1f1f 100%);
+    background-image: linear-gradient(180deg, #234532 0%, #1c3828 100%);
     box-shadow: inset 0 0 0 1px #c9a24b, inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* 收藏键（查看器内的心形圆钮）同样松绿 + 金边 */
+body.scheme-s12.christmas-theme .favorite-button {
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    color: #f6e4ad;
+    border: 0;
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 4px rgba(23, 53, 37, 0.3);
+}
+body.scheme-s12.christmas-theme .favorite-button:hover {
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 2px 8px rgba(23, 53, 37, 0.35);
 }
 body.scheme-s12.christmas-theme .back-button {
     border-color: #c9a24b;
