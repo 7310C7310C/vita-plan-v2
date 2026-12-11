@@ -261,8 +261,8 @@ def theme_checks(browser) -> None:
             };
         }"""
     )
-    if "168, 50, 50" not in reds["weekly"] or "47, 90, 66" in reds["weekly"]:
-        fail(f"christmas: weekly card must be red-primary, green only as accent: {reds}")
+    if "47, 90, 66" not in reds["weekly"] or "168, 50, 50" in reds["weekly"]:
+        fail(f"christmas: weekly card must be pine green while other accents stay red: {reds}")
     if reds["round"] != "rgb(168, 50, 50)":
         fail(f"christmas: round controls must be red-primary: {reds}")
     if reds["count"] != "rgb(47, 90, 66)":

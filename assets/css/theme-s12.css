@@ -414,11 +414,11 @@ body.scheme-s12.christmas-theme .version-preference { color: #6b5a44; }
 /* 本周歌曲：深松绿 + 金边，仍是圆笺的 32px 大卡片 */
 body.scheme-s12.christmas-theme #weeklyButton.category-card {
     border-color: #c9a24b;
-    background: linear-gradient(180deg, #a83232 0%, #7f2323 100%);
-    box-shadow: 0 2px 0 #6f1f1f, 0 10px 22px rgba(127, 35, 35, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
+    background: linear-gradient(180deg, #2f5a42 0%, #234532 100%);
+    box-shadow: 0 2px 0 #173525, 0 10px 22px rgba(23, 53, 37, 0.18), inset 0 1px 0 rgba(255, 246, 214, 0.16);
 }
 body.scheme-s12.christmas-theme #weeklyButton.category-card:hover {
-    box-shadow: 0 3px 0 #6f1f1f, 0 14px 28px rgba(127, 35, 35, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
+    box-shadow: 0 3px 0 #173525, 0 14px 28px rgba(23, 53, 37, 0.22), inset 0 1px 0 rgba(255, 246, 214, 0.2);
 }
 body.scheme-s12.christmas-theme #weeklyButton h2 { color: #fdf6e3; }
 body.scheme-s12.christmas-theme #weeklyButton .update-date { color: #e6c97e; }
