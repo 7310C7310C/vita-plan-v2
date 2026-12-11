@@ -266,8 +266,8 @@ def theme_checks(browser) -> None:
         fail(f"christmas: weekly card must stay red-primary: {reds}")
     if reds["round"] != "rgb(47, 90, 66)":
         fail(f"christmas: 中/En and history buttons must be pine green: {reds}")
-    if reds["favorite"] != "rgb(47, 90, 66)":
-        fail(f"christmas: favorite button must be pine green: {reds}")
+    if reds["favorite"] != "rgba(0, 0, 0, 0.5)":
+        fail(f"christmas: viewer favorite button must keep its neutral dark style: {reds}")
     if reds["count"] != "rgb(47, 90, 66)":
         fail(f"christmas: card counts must use pine green as the secondary accent: {reds}")
     surface = page.evaluate(
