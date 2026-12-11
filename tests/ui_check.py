@@ -380,6 +380,8 @@ def theme_checks(browser) -> None:
     wait_app(page)
     if page.evaluate("document.documentElement.classList.contains('no-flex-gap')"):
         fail("modern browser must not get the no-flex-gap fallback")
+    if page.evaluate("document.documentElement.getAttribute('data-flex-gap')") != "1":
+        fail("boot-theme must expose data-flex-gap=1 probe result on modern browsers")
     page.evaluate("document.documentElement.classList.add('no-flex-gap')")
     page.add_style_tag(content=".categories-list,#modalVersionBtnList,.songs-list{gap:0 !important;row-gap:0 !important;}")
     page.wait_for_timeout(150)
@@ -605,11 +607,26 @@ def scheme_checks(browser) -> None:
             if weekly_transform == "none":
                 fail("s12 weekly card needs a hover lift")
         if width in (1440, 390):
+            page.evaluate(
+                """() => {
+                    const item = (id) => ({id: id, title: '垂怜曲', category: '垂怜曲', timestamp: Date.now()});
+                    localStorage.setItem('fhj_recently_viewed',
+                        JSON.stringify({items: [item('001'), item('002')], maxItems: 10}));
+                    renderRecentlyViewed();
+                }"""
+            )
             page.click("#historyButton")
             page.wait_for_timeout(300)
-            gap = page.evaluate("() => getComputedStyle(document.querySelector('#historyPanel .songs-list')).rowGap")
-            if gap != "8px":
-                fail(f"s12 {width}px history rows need an 8px gap: {gap}")
+            gap = page.evaluate(
+                """() => {
+                    const els = [...document.querySelectorAll('#historyPanel .songs-list .song-item')];
+                    if (els.length < 2) return 'missing';
+                    const a = els[0].getBoundingClientRect(), b = els[1].getBoundingClientRect();
+                    return (b.top - a.bottom).toFixed(1);
+                }"""
+            )
+            if gap == "missing" or abs(float(gap) - 8) > 0.6:
+                fail(f"s12 {width}px history rows need an 8px visual gap: {gap}")
             page.go_back()
             page.wait_for_timeout(400)
             closed = page.evaluate("() => ({show: document.getElementById('historyPanel').classList.contains('show'), cls: document.body.className})")
