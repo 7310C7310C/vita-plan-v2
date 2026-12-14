@@ -170,6 +170,8 @@ document.addEventListener('keydown', function(e){ if (e.key==='Escape') closeCho
     try{
       switch(m.cmd){
         case 'warmup': preload(); break;
+        case 'suspend': if (window.__vp2Suspend) window.__vp2Suspend(!!(m.reset)); break;
+        case 'resume': if (window.__vp2Resume) window.__vp2Resume(); break;
         case 'play':
           if (annotMode) break;
           if (!confirmPlayInQuietHour()){ vp2Send(); break; }

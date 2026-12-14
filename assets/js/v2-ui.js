@@ -43,10 +43,16 @@
     langPending: false,
     langLoading: false,
     loadToken: 0,
-    version: 'o'
+    version: 'o',
+    pendingKey: ''
   };
-  let frameIdleTimer = 0;
+  /* 同一页面会话内保留已载入的播放器，返回后再进同一首可直接复用；
+     隐藏时 suspend，5 分钟后释放，避免长期占用内存。 */
+  const FRAME_KEEP_MS = 5 * 60 * 1000;
+  let frameKeepTimer = 0;
+  let frameReadyKey = '';
   let fallbackBundle = null;
+  const scoreCache = new Map();
 
   /* Runtime mapping is a tiny JS file loaded before this script (no sync XHR). */
   state.data = window.VP2_DATA || null;
@@ -119,23 +125,52 @@
   async function loadScore(score){
     const path = String(score && score.file || '');
     if (!validScorePath(path)) throw new Error('invalid score path');
+    if (scoreCache.has(path)) return scoreCache.get(path);
+    let data = null;
     try{
       const bundle = await loadScoreBundle();
       const packed = bundle && bundle.format === 'vp2-pack/1' && bundle.scores ? bundle.scores[path] : null;
       if (packed && window.VP2ScoreFormat && typeof window.VP2ScoreFormat.decode === 'function'){
-        return window.VP2ScoreFormat.decode(packed);
+        data = window.VP2ScoreFormat.decode(packed);
       }
     }catch(e){}
-    const url = basePath() + path;
-    const res = await fetch(url, {cache:'no-store'});
-    if (!res || !res.ok) throw new Error('score unavailable');
-    return await res.json();
+    if (!data){
+      const url = basePath() + path;
+      const res = await fetch(url, {cache:'no-store'});
+      if (!res || !res.ok) throw new Error('score unavailable');
+      data = await res.json();
+    }
+    scoreCache.set(path, data);
+    return data;
+  }
+  /* 本周预加载：只把该曲目实际会显示的谱数据读进内存，不写 CacheStorage。 */
+  function prefetchScore(entry){
+    const path = String(entry && entry.file || '');
+    if (!validScorePath(path)) return Promise.resolve(false);
+    return loadScore(entry).then(()=>true).catch(()=>false);
+  }
+  function scoreKey(score, versionCode){
+    return String(score && score.file || '') + '|' + (versionCode || 'o');
+  }
+  function frameDocumentAlive(){
+    try{
+      const w = frame && frame.contentWindow;
+      return !!(w && w.__SCORE && w.__SCORE.id !== '__error__' && w.location && /\/player-frame\.html$/.test(w.location.pathname));
+    }catch(e){ return false; }
+  }
+  function releaseFrame(){
+    if (frameKeepTimer){ clearTimeout(frameKeepTimer); frameKeepTimer = 0; }
+    frameReadyKey = '';
+    state.pendingKey = '';
+    loadFrame('about:blank');
   }
 
   async function enter(cat, song, score, versionCode){
     const token = ++state.loadToken;
-    if (frameIdleTimer){ clearTimeout(frameIdleTimer); frameIdleTimer = 0; }
-    state.active = true; state.image = false; state.ready = false;
+    const key = scoreKey(score, versionCode);
+    const reuse = frameReadyKey === key && frameDocumentAlive();
+    if (frameKeepTimer){ clearTimeout(frameKeepTimer); frameKeepTimer = 0; }
+    state.active = true; state.image = false; state.ready = reuse;
     state.cat = cat; state.song = song; state.score = score; state.version = versionCode || 'o';
     state.playing = false;
     setPlayUI(false);
@@ -149,8 +184,21 @@
     setAnnot(false);
     const vc = document.getElementById('viewerContent');
     if (vc) vc.classList.add('v2-mode');
-    setLoading(true);
     document.title = song.title || '复活计划乐队';
+    /* 同一首谱的 player-frame 还在：直接恢复，不再重新下载/解析/排版。 */
+    if (reuse){
+      const w = frame && frame.contentWindow;
+      state.scoreId = (w && w.__SCORE && w.__SCORE.id) || null;
+      state.pendingKey = key;
+      setLoading(false);
+      post('stop');
+      post('resume');
+      return;
+    }
+    state.ready = false;
+    state.pendingKey = key;
+    frameReadyKey = '';
+    setLoading(true);
     let data;
     try{ data = await loadScore(score); }
     catch(e){ data = errorScore(song); }
@@ -172,14 +220,15 @@
     if (menu) menu.classList.remove('open');
     const vc = document.getElementById('viewerContent');
     if (vc) vc.classList.remove('v2-mode');
-    /* 先停播；稍后确认没有重新进入再卸载 iframe。
-       用 location.replace 卸载不会新增浏览器历史条目。 */
+    /* 停播后先挂起播放器（停 rAF/轮询），但保留文档供短时间复用；
+       5 分钟内没有再进才卸载。用 location.replace 不会新增历史条目。 */
     if (wasActive) post('stop');
-    if (frameIdleTimer){ clearTimeout(frameIdleTimer); frameIdleTimer = 0; }
-    frameIdleTimer = setTimeout(function(){
-      frameIdleTimer = 0;
-      if (!state.active) loadFrame('about:blank');
-    }, 250);
+    post('suspend', {reset:true});
+    if (frameKeepTimer) clearTimeout(frameKeepTimer);
+    frameKeepTimer = setTimeout(function(){
+      frameKeepTimer = 0;
+      if (!state.active) releaseFrame();
+    }, FRAME_KEEP_MS);
     setLoading(false);
     document.title = '复活计划乐队';
     state.cat = null; state.song = null; state.score = null; state.scoreId = null;
@@ -198,7 +247,8 @@
     document.body.classList.toggle('v2-json-mode', !on);
     const vc = document.getElementById('viewerContent');
     if (vc) vc.classList.toggle('v2-mode', !on);
-    if (on){ post('stop'); }
+    if (on){ post('stop'); post('suspend'); }
+    else { post('resume'); }
     if (imageBtn) imageBtn.textContent = on ? (state.uiLang === 'en' ? 'Back' : '返回') : (state.uiLang === 'en' ? 'Image' : '图片谱');
     if (menuBtn) menuBtn.style.display = on ? 'none' : '';
     if (on && menu) menu.classList.remove('open');
@@ -495,13 +545,19 @@
     } else if (m.type === 'vp2:annot'){
       updateAnnotTools(m);
     } else if (m.type === 'vp2:ready'){
-      if (!state.active) return;
+      if (!state.active){
+        /* 离开发生在 frame 导航已提交、脚本尚未执行时，leave() 的 suspend 会丢失；
+           ready 说明监听器已就绪，补发一次，避免隐藏 iframe 继续跑 rAF。 */
+        post('suspend', {reset:true});
+        return;
+      }
       if (frame && e.source && e.source !== frame.contentWindow) return;
       try{
         const w = frame && frame.contentWindow;
         if (!w || !w.__SCORE) return;
         if (state.scoreId && w.__SCORE.id !== state.scoreId) return;
       }catch(err){ return; }
+      frameReadyKey = state.pendingKey || '';
       ready(m);
     } else if (m.type === 'vp2:state'){
       setPlayUI(!!m.playing);
@@ -697,6 +753,7 @@
 
   window.VP2UI = {
     has, scoreFor, versionScore, enter, leave, setImageMode, setExternalImageMode, isActive:()=>state.active, isImage:()=>state.image,
+    prefetchScore, releaseFrame,
     pushRoute, replaceRoute, setVersionQuery, routeFor, routeForCategory, pushPath, handleRoute, basePath, post, setUILang: applyUILang,
     get state(){ return state; }
   };

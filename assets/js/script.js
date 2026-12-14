@@ -2797,6 +2797,25 @@ function preloadWeeklySongs() {
         
         // 确定优先显示版本（贝司偏好无贝司版时回落吉他版）
         const preferredVersion = effectivePreferredVersion(song);
+
+        // 可播谱进的是播放器而不是图片；补一份实际会显示的 JSON 谱预热。
+        try {
+            const baseEntry = (window.VP2UI && VP2UI.has(item.category, item.id))
+                ? VP2UI.scoreFor(item.category, item.id) : null;
+            if (baseEntry) {
+                const vKey = versionCode(preferredVersion);
+                const jsonEntry = (vKey && vKey !== 'o')
+                    ? (VP2UI.versionScore(item.category, item.id, vKey) || baseEntry)
+                    : baseEntry;
+                if (jsonEntry && VP2UI.prefetchScore) {
+                    VP2UI.prefetchScore(jsonEntry).then(ok => {
+                        console.log(ok
+                            ? `🎵 可播谱已预热: ${item.category} ${item.id} - ${song.title} (${preferredVersion}版本)`
+                            : `⚠️ 可播谱预热失败: ${item.category} ${item.id} - ${song.title}`);
+                    });
+                }
+            }
+        } catch (e) {}
         
         let pageLoadCount = 0;
         const totalPages = song.pages;

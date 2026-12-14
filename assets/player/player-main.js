@@ -2036,14 +2036,19 @@ function highlight(pos){
     el.classList.toggle("playing", engine.playing && pos>=BAR_START[bi]-1e-6 && pos<BAR_END[bi]-1e-6);
   });
 }
+let frameRaf = 0, frameSuspended = false, resumeResetScroll = false;
 function frame(){
+  frameRaf = 0;
   const pos = engine.playing ? engine.position : engine.anchorBeat;
   highlight(pos);
   if (engine.playing){
     const bi = barIndexAt(pos);
     followTo(bi);
   }
-  requestAnimationFrame(frame);
+  if (!frameSuspended) frameRaf = requestAnimationFrame(frame);
+}
+function startFrameLoop(){
+  if (!frameSuspended && !frameRaf) frameRaf = requestAnimationFrame(frame);
 }
 function barIndexAt(pos){
   for (let i=0;i<SCORE.bars.length;i++){
@@ -2191,16 +2196,45 @@ if (document.fonts && document.fonts.ready){
   document.fonts.ready.then(()=>{ lastSig=""; scheduleRender(); });
 }
 /* 使用者调整系统／瀏览器字号或缩放：无需刷新，定期比对字号与宽度 */
-let lastFsSeen = 0, lastWSeen = 0;
-setInterval(()=>{
-  const fs = parseFloat(getComputedStyle(scoreEl).fontSize) || 16;
-  const w = scoreEl.clientWidth;
-  if (fs !== lastFsSeen || w !== lastWSeen){
-    lastFsSeen = fs; lastWSeen = w;
-    lastSig = "";
-    scheduleRender();
+let fsWatchTimer = 0;
+function startFsWatch(){
+  if (fsWatchTimer) clearInterval(fsWatchTimer);
+  let lastFsSeen = 0, lastWSeen = 0;
+  fsWatchTimer = setInterval(()=>{
+    const fs = parseFloat(getComputedStyle(scoreEl).fontSize) || 16;
+    const w = scoreEl.clientWidth;
+    if (fs !== lastFsSeen || w !== lastWSeen){
+      lastFsSeen = fs; lastWSeen = w;
+      lastSig = "";
+      scheduleRender();
+    }
+  }, 400);
+}
+startFsWatch();
+
+/* 父页把播放器隐藏（返回列表/切图片谱）时挂起，避免隐藏 iframe 继续跑 rAF 与轮询。 */
+window.__vp2Suspend = function(reset){
+  frameSuspended = true;
+  resumeResetScroll = !!reset;
+  if (frameRaf){ cancelAnimationFrame(frameRaf); frameRaf = 0; }
+  if (fsWatchTimer){ clearInterval(fsWatchTimer); fsWatchTimer = 0; }
+  try{ closeChordPop(); }catch(e){}
+  try{ closeSheetAll(); }catch(e){}
+  try{ clearSelection(); }catch(e){ try{ engine.stop(); setPlayUI(false); }catch(_e){} }
+};
+window.__vp2Resume = function(){
+  const wasSuspended = frameSuspended;
+  frameSuspended = false;
+  startFrameLoop();
+  if (!fsWatchTimer) startFsWatch();
+  if (wasSuspended){
+    lastSig = ""; scheduleRender();
+    /* 从列表再进按新开谱处理：回顶部；图片谱切换返回则保留阅读位置 */
+    if (resumeResetScroll){
+      try{ window.scrollTo(0,0); scoreEl.scrollLeft = 0; }catch(e){}
+    }
   }
-}, 400);
+};
 
 /* ---------- 设定持久化 ---------- */
 function saveSettings(){
@@ -2221,7 +2255,7 @@ setPlayUI(false); applySelectionUI();
 requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("ready")));
 if (!engine.audioSupported) setLoadInfo("此瀏览器不支援音讯 · 仅供阅谱", true);
 if (lang === "t") applyLang();
-requestAnimationFrame(frame);
+startFrameLoop();
 
 let preloaded = false;
 function preload(){
@@ -2247,6 +2281,7 @@ window.__hymn = {
   get sel(){ return sel; }, get follow(){ return follow; },
   get theme(){ return theme; }, get lyricFont(){ return lyricFont; }, get scale(){ return scale; },
   get lang(){ return lang; }, get bold(){ return bold; }, get autowrap(){ return autowrap; }, get lineOfBar(){ return LINE_OF_BAR; },
+  get suspended(){ return frameSuspended; },
   selectAndLoop, clearSelection, playFrom, togglePlay, saveSettings, isMassQuietHour,
   version:"4.0.0"
 };

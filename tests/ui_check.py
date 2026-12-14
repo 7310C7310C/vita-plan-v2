@@ -1890,6 +1890,164 @@ def main() -> int:
             fail(f"opening a score must fetch bundle on demand: {score_reqs[:3]}")
         ctx.close()
 
+        # 同一可播谱返回后再进：复用 iframe；关闭时挂起；释放后回到完整加载
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = ctx.new_page()
+        reuse_errs: list[str] = []
+        page.on("pageerror", lambda e: reuse_errs.append("pageerror: " + str(e)))
+        frame_reqs: list[str] = []
+        page.on("request", lambda r: frame_reqs.append(r.url) if "player-frame.html" in r.url else None)
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        wait_app(page, score=True)
+        if page.locator('#version-modal').is_visible():
+            page.locator('#modalVersionBtnList .primary-version-btn').click()
+            page.wait_for_timeout(250)
+        page.evaluate("() => { document.getElementById('v2Frame').contentWindow.__reuseMarker = 'keep'; }")
+        page.click("#close-viewer")
+        page.wait_for_function("() => !window.VP2UI.isActive()", timeout=10000)
+        page.wait_for_selector('#categoriesContainer .category-card', state='visible', timeout=10000)
+        page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+        page.wait_for_selector('#songsContainer .song-item', state='visible', timeout=10000)
+        page.wait_for_function(
+            "() => document.getElementById('v2Frame').contentWindow.__hymn.suspended === true",
+            timeout=10000,
+        )
+        n_before = len(frame_reqs)
+        page.locator('#songsContainer .song-item', has_text='001').first.click()
+        wait_score_ready(page)
+        page.wait_for_function(
+            "() => !document.getElementById('v2Frame').contentWindow.__hymn.suspended",
+            timeout=10000,
+        )
+        marker = page.evaluate("() => document.getElementById('v2Frame').contentWindow.__reuseMarker")
+        if marker != "keep":
+            fail("reuse: same score reloaded the player document")
+        if len(frame_reqs) != n_before:
+            fail(f"reuse: unexpected player-frame navigation {frame_reqs[n_before:]}")
+        overlay = page.evaluate("() => getComputedStyle(document.getElementById('loadingOverlay')).display")
+        if overlay != "none":
+            fail(f"reuse: loading overlay visible ({overlay})")
+        # 释放后必须回到完整加载路径
+        page.click("#close-viewer")
+        page.wait_for_function("() => !window.VP2UI.isActive()", timeout=10000)
+        page.wait_for_selector('#songsContainer .song-item', state='visible', timeout=10000)
+        page.wait_for_timeout(300)
+        page.evaluate("() => VP2UI.releaseFrame()")
+        page.wait_for_function(
+            "() => { try { return document.getElementById('v2Frame').contentWindow.location.href === 'about:blank'; } catch (e) { return false; } }",
+            timeout=10000,
+        )
+        page.locator('#songsContainer .song-item', has_text='001').first.click()
+        wait_score_ready(page)
+        marker = page.evaluate("() => document.getElementById('v2Frame').contentWindow.__reuseMarker")
+        sid = page.evaluate("() => document.getElementById('v2Frame').contentWindow.__SCORE.id")
+        if marker is not None:
+            fail("release: released frame must reload")
+        if sid != "cl001":
+            fail(f"release: wrong score after reload {sid!r}")
+        if len(frame_reqs) <= n_before:
+            fail("release: expected a new player-frame navigation")
+        if reuse_errs:
+            fail("reuse page errors: " + " | ".join(reuse_errs[:3]))
+        ctx.close()
+
+        # 失败谱不得被当成可复用播放器：恢复网络后再进必须重新取 bundle
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = ctx.new_page()
+        bundle_reqs: list[str] = []
+        page.on("request", lambda r: bundle_reqs.append(r.url) if "/data/scores/bundle.json" in r.url else None)
+        page.route("**/data/scores/bundle.json", lambda route: route.abort())
+        page.route("**/data/scores/cl/001.json", lambda route: route.abort())
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        wait_app(page, score=True)
+        sid = page.evaluate("() => document.getElementById('v2Frame').contentWindow.__SCORE.id")
+        if sid != "__error__":
+            fail(f"error score: expected __error__, got {sid!r}")
+        page.unroute("**/data/scores/bundle.json")
+        page.unroute("**/data/scores/cl/001.json")
+        page.click("#close-viewer")
+        page.wait_for_function("() => !window.VP2UI.isActive()", timeout=10000)
+        page.wait_for_selector('#categoriesContainer .category-card', state='visible', timeout=10000)
+        page.locator('#categoriesContainer .category-card', has_text='垂怜曲').first.click()
+        page.wait_for_selector('#songsContainer .song-item', state='visible', timeout=10000)
+        before_bundle = len(bundle_reqs)
+        page.locator('#songsContainer .song-item', has_text='001').first.click()
+        wait_score_ready(page)
+        sid = page.evaluate("() => document.getElementById('v2Frame').contentWindow.__SCORE.id")
+        if sid != "cl001":
+            fail(f"error score retry: expected cl001, got {sid!r}")
+        if len(bundle_reqs) <= before_bundle:
+            fail(f"error score retry: bundle was not refetched {bundle_reqs}")
+        ctx.close()
+
+        # 图片谱切换返回保留阅读位置；从列表再进才回顶部
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        page = ctx.new_page()
+        page.goto(BASE + "jt/017", wait_until="load", timeout=60000)
+        wait_app(page, score=True)
+        if page.locator('#version-modal').is_visible():
+            page.locator('#modalVersionBtnList .primary-version-btn').click()
+            page.wait_for_timeout(250)
+        page.evaluate("() => document.getElementById('v2Frame').contentWindow.scrollTo(0, 200)")
+        page.wait_for_function("() => document.getElementById('v2Frame').contentWindow.scrollY > 0", timeout=10000)
+        y1 = page.evaluate("() => document.getElementById('v2Frame').contentWindow.scrollY")
+        page.click('#v2ImageBtn')
+        page.wait_for_function("() => VP2UI.isImage() === true", timeout=10000)
+        page.click('#v2ImageBtn')
+        page.wait_for_function("() => VP2UI.isImage() === false", timeout=10000)
+        page.wait_for_timeout(300)
+        y2 = page.evaluate("() => document.getElementById('v2Frame').contentWindow.scrollY")
+        if abs(y2 - y1) > 2:
+            fail(f"image mode must keep score scroll ({y1} -> {y2})")
+        page.click("#close-viewer")
+        page.wait_for_function("() => !window.VP2UI.isActive()", timeout=10000)
+        page.wait_for_selector('#categoriesContainer .category-card', state='visible', timeout=10000)
+        page.locator('#categoriesContainer .category-card', has_text='进堂咏').first.click()
+        page.wait_for_selector('#songsContainer .song-item', state='visible', timeout=10000)
+        page.locator('#songsContainer .song-item', has_text='天上的耶路撒冷').first.click()
+        wait_score_ready(page)
+        page.wait_for_timeout(300)
+        y3 = page.evaluate("() => document.getElementById('v2Frame').contentWindow.scrollY")
+        if y3 != 0:
+            fail(f"re-enter from list must reset score scroll, got {y3}")
+        ctx.close()
+
+        # 本周预加载：可播谱补 score 预热；进入已预热谱不再请求 bundle
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+        page = ctx.new_page()
+        reqs: list[str] = []
+        page.on("request", lambda r: reqs.append(r.url))
+        page.goto(BASE, wait_until="load", timeout=60000)
+        wait_app(page)
+        if page.locator('#version-modal').is_visible():
+            page.locator('#modalVersionBtnList .primary-version-btn').click()
+            page.wait_for_timeout(250)
+        page.click('#weeklyButton')
+        page.wait_for_selector('#weeklySongsContainer .song-item', state='visible', timeout=10000)
+        playable = page.evaluate("""() => songsData.weeklySongs.songs
+            .filter(it => window.VP2UI.has(it.category, it.id))
+            .map(it => ({cat: it.category, id: it.id,
+                         title: songsData.categories[it.category].songs[it.id].title}))""")
+        if playable:
+            page.evaluate("() => { weeklySongsPreloaded = false; preloadWeeklySongs(); }")
+            page.wait_for_function("() => weeklySongsPreloaded === true", timeout=30000)
+            bundle = []
+            for _ in range(50):
+                bundle = [u for u in reqs if u.split("?")[0].endswith("/data/scores/bundle.json")]
+                if bundle:
+                    break
+                page.wait_for_timeout(100)
+            if not bundle:
+                fail("weekly preload: playable score bundle was not prefetched")
+            before = len(bundle)
+            item = playable[0]
+            page.locator('#weeklySongsContainer .song-item', has_text=item["title"]).first.click()
+            wait_score_ready(page)
+            bundle2 = [u for u in reqs if u.split("?")[0].endswith("/data/scores/bundle.json")]
+            if len(bundle2) != before:
+                fail(f"weekly preload: prefetched score refetched bundle {bundle2[before:]}")
+        ctx.close()
+
         # every score: last bar = final double barline; repeat dots only when a repeat ends there;
         # single-voice (one staff) must not draw the system bracket line in the gutter
         import json as _json
