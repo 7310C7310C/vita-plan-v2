@@ -40,7 +40,7 @@
     add('ENV', 'lang=' + navigator.language + ' platform=' + (navigator.platform || '') +
       ' cores=' + (navigator.hardwareConcurrency || '?') + ' mem=' + (navigator.deviceMemory || '?') +
       ' dpr=' + (window.devicePixelRatio || 1) + ' screen=' + screen.width + 'x' + screen.height +
-      ' viewport=' + window.innerWidth + 'x' + window.innerHeight +
+      ' viewport=' + window.innerWidth + 'x' + window.innerHeight + ' prm=' + (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0) +
       (c ? ' net=' + (c.effectiveType || '?') + '/' + (c.downlink || '?') + 'Mbps/' + (c.rtt || '?') + 'ms save=' + (c.saveData ? 1 : 0) : ''));
   } catch (e) {}
 
@@ -120,17 +120,41 @@
     if (window.requestAnimationFrame) requestAnimationFrame(fn);
     else setTimeout(fn, 16);
   }
+  var lastInput = null;
+  function markInput(type) {
+    var t = now();
+    /* 同一次点按会连续触发 pointerdown+touchstart（<100ms）：保留最早者；
+       新手势/滑动后 100ms 外的再次按下则覆写，避免把滑动起点算进延迟 */
+    if (!lastInput || t - lastInput.t > 100) lastInput = { t: t, type: type };
+  }
+  document.addEventListener('pointerdown', function () { markInput('pointerdown'); }, true);
+  document.addEventListener('touchstart', function () { markInput('touchstart'); }, true);
   document.addEventListener('click', function (ev) {
     var t0 = now();
+    var lat = lastInput ? Math.max(0, t0 - lastInput.t) : -1;
+    var inType = lastInput ? lastInput.type : '-';
+    lastInput = null;
     var lab = labelOf(ev.target);
+    var anim = (document.getAnimations ? document.getAnimations().length : -1);
+    var snow = document.querySelectorAll ? document.querySelectorAll('.snowflake').length : 0;
     raf(function () {
       var d1 = now() - t0;
       raf(function () {
         var d2 = now() - t0;
-        add('TAP', lab + ' | rAF1=' + Math.round(d1) + 'ms rAF2=' + Math.round(d2) + 'ms url=' + location.pathname + location.search);
+        add('TAP', lab + ' | in=' + inType + ':' + Math.round(lat) + 'ms rAF1=' + Math.round(d1) + 'ms rAF2=' + Math.round(d2) + 'ms anim=' + anim + ' snow=' + snow + ' url=' + location.pathname + location.search);
       });
     });
   }, true);
+  /* 帧间隔：捕捉主线程/合成长时间卡顿（>=150ms） */
+  var _lastFrame = now(), _lastJankLog = -1000000000;
+  (function frameWatch() {
+    raf(function () {
+      var t = now(), gap = t - _lastFrame;
+      _lastFrame = t;
+      if (gap >= 150 && t - _lastJankLog > 500) { _lastJankLog = t; add('JANK', Math.round(gap) + 'ms frame gap'); }
+      frameWatch();
+    });
+  })();
 
   try {
     var _ps = history.pushState, _rs = history.replaceState, _back = history.back;

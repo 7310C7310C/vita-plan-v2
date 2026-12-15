@@ -46,7 +46,7 @@
   try {
     if (/[?&]debug=1(?:&|$)/.test(location.search)) {
       var s = document.createElement('script');
-      s.src = 'assets/js/debug-log.js?v=20261215102420';
+      s.src = 'assets/js/debug-log.js?v=20261215112102';
       s.async = false;
       (document.head || document.documentElement).appendChild(s);
     }
