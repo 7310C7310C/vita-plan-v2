@@ -508,7 +508,7 @@ def theme_checks(browser) -> None:
                     cardBefore: getComputedStyle(document.querySelector('#categoriesContainer .category-card'), '::before').backgroundImage};
         }"""
     )
-    if classic["svgDecos"] != 4 or classic["svgTrees"] != 2 or "data:image/svg+xml" not in classic["cardBefore"]:
+    if classic["svgDecos"] != 4 or classic["svgTrees"] != 2 or "snowflake.svg" not in classic["cardBefore"]:
         fail(f"classic christmas decorations must be font-independent SVG: {classic}")
     if "christmas-theme" not in classic["cls"] or "scheme-theme" in classic["cls"] or "scheme-s12" in classic["cls"]:
         fail(f"classic christmas must be the old standalone theme (no s12 base): {classic}")

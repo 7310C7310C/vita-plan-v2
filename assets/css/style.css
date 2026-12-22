@@ -100,7 +100,7 @@ body.christmas-theme:not(.scheme-theme) .category-card::before {
     right: 15px;
     width: 1.2rem;
     height: 1.2rem;
-    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.6%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20M3.3%207l17.4%2010M20.7%207L3.3%2017%22%2F%3E%3Cpath%20d%3D%22M12%205l-2-2M12%205l2-2M12%2019l-2%202M12%2019l2%202M4.9%209.3L2%209M4.9%209.3l.2-2.9M19.1%2014.7l2.9.3M19.1%2014.7l-.2%202.9M19.1%209.3l2.9-.3M19.1%209.3l-.2-2.9M4.9%2014.7L2%2015M4.9%2014.7l.2%202.9%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    background-image: url("../img/snowflake.svg?v=1");
     background-repeat: no-repeat;
     background-position: center;
     background-size: contain;
