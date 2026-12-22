@@ -1149,6 +1149,7 @@ def legacy_edge_checks(browser) -> None:
           "(KHTML, like Gecko) Chrome/64.0.3282.140 Safari/537.36 Edge/14.14393")
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block", user_agent=ua)
     page = ctx.new_page()
+    page.add_init_script("try { delete window.fetch; } catch (e) { window.fetch = undefined; }")
     errs: list[str] = []
     forbidden: list[str] = []
     page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
@@ -1184,6 +1185,7 @@ def legacy_edge_checks(browser) -> None:
     errs = []
     page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
     page.add_init_script("""
+      try { delete window.fetch; } catch (e) { window.fetch = undefined; }
       try { delete window.URLSearchParams; } catch (e) {}
       try { Element.prototype.closest = undefined; } catch (e) {}
       try { NodeList.prototype.forEach = undefined; } catch (e) {}
@@ -1195,6 +1197,7 @@ def legacy_edge_checks(browser) -> None:
         page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
         wait_app(page)
         poly = page.evaluate("""() => ({
+            fetch: typeof fetch,
             urlsp: typeof URLSearchParams,
             closest: typeof Element.prototype.closest,
             nodeForEach: typeof NodeList.prototype.forEach,
@@ -1202,7 +1205,7 @@ def legacy_edge_checks(browser) -> None:
             flatMap: typeof [].flatMap,
             finally: typeof Promise.prototype.finally
         })""")
-        if any(poly[k] != "function" for k in ("urlsp", "closest", "nodeForEach", "includes", "flatMap", "finally")):
+        if any(poly[k] != "function" for k in ("fetch", "urlsp", "closest", "nodeForEach", "includes", "flatMap", "finally")):
             fail(f"compat polyfills missing: {poly}")
         page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
         page.wait_for_function("() => window.VP2UI && VP2UI.state && VP2UI.state.ready", timeout=20000)

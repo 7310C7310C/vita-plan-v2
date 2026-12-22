@@ -85,6 +85,68 @@
     NodeList.prototype.forEach = Array.prototype.forEach;
   }
 
+  /* fetch：EdgeHTML 13 及更早没有（Edge 14 才加入）；用 XHR 补最小 GET/POST JSON 实现。 */
+  if (typeof window.fetch === 'undefined' && window.XMLHttpRequest) {
+    window.fetch = function (input, init) {
+      return new Promise(function (resolve, reject) {
+        var url = typeof input === 'string' ? input : ((input && input.url) || String(input || ''));
+        var method = (init && init.method) || 'GET';
+        var xhr = null;
+        try { xhr = new XMLHttpRequest(); xhr.open(method, url, true); }
+        catch (e) { reject(e); return; }
+        xhr.onload = function () {
+          var body = xhr.responseText;
+          var res = {
+            ok: xhr.status >= 200 && xhr.status < 300,
+            status: xhr.status,
+            statusText: xhr.statusText || '',
+            url: url,
+            text: function () { return Promise.resolve(body); },
+            json: function () {
+              try { return Promise.resolve(JSON.parse(body)); }
+              catch (e) { return Promise.reject(e); }
+            },
+            clone: function () { return res; }
+          };
+          resolve(res);
+        };
+        xhr.onerror = function () { reject(new Error('Network request failed: ' + url)); };
+        xhr.ontimeout = function () { reject(new Error('Network request timeout: ' + url)); };
+        xhr.onabort = function () { reject(new Error('Network request aborted: ' + url)); };
+        try {
+          if (init && init.headers) {
+            for (var k in init.headers) {
+              if (Object.prototype.hasOwnProperty.call(init.headers, k)) {
+                xhr.setRequestHeader(k, init.headers[k]);
+              }
+            }
+          }
+          xhr.send((init && init.body !== undefined) ? init.body : null);
+        } catch (e) { reject(e); }
+      });
+    };
+  }
+
+  /* Object.values / Object.entries：EdgeHTML 13 及更早没有（14 已有，补上更稳）。 */
+  if (!Object.values) {
+    Object.values = function (obj) {
+      var out = [];
+      for (var k in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) out.push(obj[k]);
+      }
+      return out;
+    };
+  }
+  if (!Object.entries) {
+    Object.entries = function (obj) {
+      var out = [];
+      for (var k in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) out.push([k, obj[k]]);
+      }
+      return out;
+    };
+  }
+
   /* Array.prototype.includes：EdgeHTML 13 及更早没有（14 已有，补上更稳）。 */
   if (!Array.prototype.includes) {
     Array.prototype.includes = function (search, fromIndex) {

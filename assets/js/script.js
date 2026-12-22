@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261222183500';
+const jsonVersion = '20261222201500';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
@@ -44,6 +44,9 @@ function loadSongsData() {
                 console.error('加载歌曲数据失败:', error);
                 document.body.innerHTML = '<p>无法加载歌曲数据，请刷新页面重试。</p>';
             });
+    }).catch(function (error) {
+        console.error('加载歌曲数据失败:', error);
+        try { document.body.innerHTML = '<p>无法加载歌曲数据，请刷新页面重试。</p>'; } catch (e) {}
     });
 }
 
