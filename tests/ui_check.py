@@ -308,14 +308,26 @@ def theme_checks(browser) -> None:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
         fail("christmas: decorations missing")
-    deer = page.evaluate("""() => {
-        const el = document.querySelector('.christmas-decoration.deco-top-right svg');
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return {w: r.width, h: r.height, shapes: el.querySelectorAll('path,ellipse,circle').length};
-    }""")
-    if not deer or deer["w"] < 10 or deer["h"] < 10 or deer["shapes"] < 8:
-        fail(f"christmas: top-right reindeer must be inline SVG (font-independent): {deer}")
+    corners = page.evaluate("""() => [...document.querySelectorAll('.christmas-decoration')].map(d => {
+        const svg = d.querySelector('svg');
+        const r = svg && svg.getBoundingClientRect();
+        return {cls: d.className, svg: !!svg, w: r ? r.width : 0, h: r ? r.height : 0,
+                shapes: svg ? svg.querySelectorAll('path,ellipse,circle,rect').length : 0,
+                text: (d.textContent || '').trim()};
+    })""")
+    if len(corners) != 4 or any(
+            not c["svg"] or c["w"] < 10 or c["h"] < 10 or c["shapes"] < 4 or c["text"]
+            for c in corners):
+        fail(f"christmas: all four corner decorations must be inline SVG without emoji text: {corners}")
+    trees = page.evaluate("""() => ['.christmas-tree-left', '.christmas-tree-right'].map(sel => {
+        const el = document.querySelector('.main-title ' + sel);
+        const svg = el && el.querySelector('svg');
+        const r = svg && svg.getBoundingClientRect();
+        return {sel: sel, svg: !!svg, w: r ? r.width : 0, h: r ? r.height : 0,
+                shapes: svg ? svg.querySelectorAll('path,circle,rect').length : 0};
+    })""")
+    if any(not t["svg"] or t["w"] < 10 or t["h"] < 10 or t["shapes"] < 3 for t in trees):
+        fail(f"christmas: both title trees must be inline SVG: {trees}")
     if page.locator(".main-title .christmas-tree-left").count() != 1:
         fail("christmas: title trees missing")
     page.evaluate("() => initTheme()")
@@ -490,9 +502,14 @@ def theme_checks(browser) -> None:
                     radius: cs ? cs.borderRadius : '', cardBg: cs ? cs.backgroundImage : '',
                     deco: document.querySelectorAll('.christmas-decoration').length,
                     snow: document.querySelectorAll('.snowflake-container').length,
-                    trees: document.querySelectorAll('.main-title .christmas-tree-left').length};
+                    trees: document.querySelectorAll('.main-title .christmas-tree-left').length,
+                    svgDecos: document.querySelectorAll('.christmas-decoration svg').length,
+                    svgTrees: document.querySelectorAll('.main-title .christmas-tree-left svg, .main-title .christmas-tree-right svg').length,
+                    cardBefore: getComputedStyle(document.querySelector('#categoriesContainer .category-card'), '::before').backgroundImage};
         }"""
     )
+    if classic["svgDecos"] != 4 or classic["svgTrees"] != 2 or "data:image/svg+xml" not in classic["cardBefore"]:
+        fail(f"classic christmas decorations must be font-independent SVG: {classic}")
     if "christmas-theme" not in classic["cls"] or "scheme-theme" in classic["cls"] or "scheme-s12" in classic["cls"]:
         fail(f"classic christmas must be the old standalone theme (no s12 base): {classic}")
     if classic["theme"] != "christmas-classic":

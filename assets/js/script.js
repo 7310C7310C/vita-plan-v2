@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261222202000';
+const jsonVersion = '20261222203000';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
@@ -880,8 +880,22 @@ function initTheme() {
     applySiteTheme(theme);
 }
 
-// 右上角驯鹿用 inline SVG：旧 Windows（Win10 1511 的 Segoe UI Emoji）没有 🦌（Unicode 9），
-// 会显示空白；SVG 不依赖系统 emoji 字体，EdgeHTML 13 与最新 Chrome 都能画出来。
+// 聖誕裝飾全部用 inline SVG：舊 Windows（Win10 1511 的 Segoe UI Emoji）缺部分 emoji 字形，
+// 且 EdgeHTML 13 與 Chrome 共用系統字型；SVG 不依賴字型。
+const CHRISTMAS_SANTA_SVG =
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<ellipse cx="32" cy="35" rx="16" ry="14" fill="#f2c9a0"></ellipse>' +
+    '<path d="M16 37 C17 51 24 58 32 58 C40 58 47 51 48 37 C43 41 39 42 32 42 C25 42 21 41 16 37 Z" fill="#ffffff" stroke="#d8c8b0" stroke-width="1"></path>' +
+    '<path d="M32 41 C27 37 21 38 18 42 C23 45 29 45 32 42 Z" fill="#ffffff"></path>' +
+    '<path d="M32 41 C37 37 43 38 46 42 C41 45 35 45 32 42 Z" fill="#ffffff"></path>' +
+    '<circle cx="25" cy="32" r="2.1" fill="#2b1d12"></circle>' +
+    '<circle cx="39" cy="32" r="2.1" fill="#2b1d12"></circle>' +
+    '<circle cx="32" cy="38" r="3" fill="#e58f7a"></circle>' +
+    '<path d="M14 25 C17 11 35 4 48 12 C44 15 40 20 39 25 Z" fill="#c62828"></path>' +
+    '<path d="M12 23 C22 17 42 16 52 24 C50 29 16 30 12 23 Z" fill="#ffffff" stroke="#d8c8b0" stroke-width="1"></path>' +
+    '<circle cx="49" cy="11" r="5" fill="#ffffff" stroke="#d8c8b0" stroke-width="1"></circle>' +
+    '</svg>';
+
 const CHRISTMAS_DEER_SVG =
     '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
     '<g fill="none" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
@@ -903,21 +917,65 @@ const CHRISTMAS_DEER_SVG =
     '<circle cx="32" cy="41" r="3.2" fill="#c8322e"></circle>' +
     '</svg>';
 
+const CHRISTMAS_GIFT_SVG =
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<rect x="11" y="29" width="42" height="27" rx="2" fill="#c62828"></rect>' +
+    '<rect x="11" y="29" width="42" height="5" fill="#a81f1f"></rect>' +
+    '<rect x="8" y="22" width="48" height="10" rx="2" fill="#d93b3b"></rect>' +
+    '<rect x="29" y="22" width="6" height="34" fill="#e8b54b"></rect>' +
+    '<path d="M32 22 C24 20 18 15 20 10 C22 6 29 9 32 22 Z" fill="#e8b54b"></path>' +
+    '<path d="M32 22 C40 20 46 15 44 10 C42 6 35 9 32 22 Z" fill="#e8b54b"></path>' +
+    '<circle cx="32" cy="21" r="3" fill="#f5cd6f"></circle>' +
+    '</svg>';
+
+const CHRISTMAS_SNOWMAN_SVG =
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<circle cx="32" cy="44" r="17" fill="#ffffff" stroke="#d7d2c6" stroke-width="1.5"></circle>' +
+    '<circle cx="32" cy="24" r="12" fill="#ffffff" stroke="#d7d2c6" stroke-width="1.5"></circle>' +
+    '<rect x="22" y="7" width="20" height="11" rx="1.5" fill="#2b2b2b"></rect>' +
+    '<rect x="17" y="16" width="30" height="4.5" rx="2" fill="#2b2b2b"></rect>' +
+    '<circle cx="27.5" cy="21" r="1.6" fill="#2b2b2b"></circle>' +
+    '<circle cx="36.5" cy="21" r="1.6" fill="#2b2b2b"></circle>' +
+    '<path d="M32 24 L43 27 L32 29 Z" fill="#e8842c"></path>' +
+    '<circle cx="32" cy="39" r="1.8" fill="#2b2b2b"></circle>' +
+    '<circle cx="32" cy="46" r="1.8" fill="#2b2b2b"></circle>' +
+    '<circle cx="32" cy="53" r="1.8" fill="#2b2b2b"></circle>' +
+    '<path d="M20 32 C26 36 38 36 45 31 L46 36 C38 41 26 41 19 37 Z" fill="#c62828"></path>' +
+    '<path d="M38 37 L41 49 L46 48 L43 36 Z" fill="#c62828"></path>' +
+    '</svg>';
+
+const CHRISTMAS_TREE_SVG =
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<rect x="29" y="52" width="6" height="8" rx="1.5" fill="#8a5a2b"></rect>' +
+    '<path d="M32 6 L20 22 H27 L15 39 H25 L11 54 H53 L39 39 H49 L37 22 H44 Z" fill="#2f7d4a"></path>' +
+    '<path d="M32 6 L20 22 H27 L15 39 H25 L11 54 H32 Z" fill="#3f9960" opacity=".5"></path>' +
+    '<path d="M32 1 L34.1 5.2 L38.8 5.9 L35.4 9.2 L36.2 13.9 L32 11.7 L27.8 13.9 L28.6 9.2 L25.2 5.9 L29.9 5.2 Z" fill="#e8b54b"></path>' +
+    '<circle cx="27" cy="22" r="2" fill="#c8322e"></circle>' +
+    '<circle cx="38" cy="30" r="2" fill="#e8b54b"></circle>' +
+    '<circle cx="24" cy="39" r="2" fill="#e8b54b"></circle>' +
+    '<circle cx="41" cy="46" r="2" fill="#c8322e"></circle>' +
+    '</svg>';
+
+const CHRISTMAS_SNOWFLAKE_SVGS = [
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"></path><path d="M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2M4.9 9.3L2 9M4.9 9.3l.2-2.9M19.1 14.7l2.9.3M19.1 14.7l-.2 2.9M19.1 9.3l2.9-.3M19.1 9.3l-.2-2.9M4.9 14.7L2 15M4.9 14.7l.2 2.9"></path></g></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor"><path d="M11 2h2v4.2l2.4-1.4 1 1.7L13 8.6v2.2l3.8-2.2 1 1.7L13 13v2.3l4.7-2.7 1 1.7L13 17v4.5h-2V17l-5.7-3.3 1-1.7L11 15.3V13L6.2 10.3l1-1.7L11 10.8V8.6L6.6 6.5l1-1.7L11 6.2V2z"></path></g></svg>',
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5L5 19"></path></g><circle cx="12" cy="12" r="2.2" fill="currentColor"></circle></svg>'
+];
+
 // 添加圣诞装饰
 function addChristmasDecorations() {
     // 添加圣诞装饰元素
     const decorations = [
-        { emoji: '🎅', position: 'top-left' },
+        { svg: CHRISTMAS_SANTA_SVG, position: 'top-left' },
         { svg: CHRISTMAS_DEER_SVG, position: 'top-right' },
-        { emoji: '🎁', position: 'bottom-left' },
-        { emoji: '⛄', position: 'bottom-right' }
+        { svg: CHRISTMAS_GIFT_SVG, position: 'bottom-left' },
+        { svg: CHRISTMAS_SNOWMAN_SVG, position: 'bottom-right' }
     ];
     
     decorations.forEach((decoration, index) => {
         const decorElement = document.createElement('div');
         decorElement.className = 'christmas-decoration deco-' + decoration.position;
-        if (decoration.svg) decorElement.innerHTML = decoration.svg;
-        else decorElement.textContent = decoration.emoji;
+        decorElement.innerHTML = decoration.svg;
         decorElement.style.cssText = `
             position: fixed;
             font-size: 2rem;
@@ -963,11 +1021,11 @@ function ensureChristmasTrees() {
         // 如果还没有圣诞树，添加它们
         const leftTree = document.createElement('span');
         leftTree.className = 'christmas-tree-left';
-        leftTree.textContent = '🎄';
+        leftTree.innerHTML = CHRISTMAS_TREE_SVG;
         
         const rightTree = document.createElement('span');
         rightTree.className = 'christmas-tree-right';
-        rightTree.textContent = '🎄';
+        rightTree.innerHTML = CHRISTMAS_TREE_SVG;
         
         // 获取当前标题文本
         const titleText = mainTitle.textContent || t('mainTitle');
@@ -984,7 +1042,7 @@ function ensureChristmasTrees() {
 let snowflakeInterval;
 
 function addSnowflakes() {
-    const snowflakes = ['❄', '❅', '❆', '❄', '❅'];
+    const snowflakes = CHRISTMAS_SNOWFLAKE_SVGS;
     const snowflakeContainer = document.createElement('div');
     snowflakeContainer.className = 'snowflake-container';
     document.body.appendChild(snowflakeContainer);
@@ -998,7 +1056,7 @@ function addSnowflakes() {
 function createSnowflake(container, snowflakes) {
     const snowflake = document.createElement('div');
     snowflake.className = 'snowflake';
-    snowflake.textContent = snowflakes[Math.floor(Math.random() * snowflakes.length)];
+    snowflake.innerHTML = snowflakes[Math.floor(Math.random() * snowflakes.length)];
     
     // 随机大小 (6px - 14px)
     const size = Math.random() * 8 + 6;
@@ -1062,7 +1120,7 @@ function showChristmasDecorations() {
     // 重新开始动态生成雪花
     const snowflakeContainer = document.querySelector('.snowflake-container');
     if (snowflakeContainer && !snowflakeInterval) {
-        const snowflakes = ['❄', '❅', '❆', '❄', '❅'];
+        const snowflakes = CHRISTMAS_SNOWFLAKE_SVGS;
         snowflakeInterval = setInterval(() => {
             createSnowflake(snowflakeContainer, snowflakes);
         }, 200);
