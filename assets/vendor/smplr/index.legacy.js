@@ -1,6 +1,6 @@
-/* Generated from assets/vendor/smplr/index.js (smplr 1.2.0) with Babel
-   preset-env targeting EdgeHTML 14, wrapped as a classic script exposing
-   window.Smplr. Rebuild command is documented in assets/vendor/README.md. */
+/* Generated from assets/vendor/smplr/index.js (smplr 1.2.0) with Babel 7
+   preset-env {targets:{edge:"14"}, modules:"commonjs"}, wrapped in an IIFE
+   exposing classic window.Smplr; see assets/vendor/README.md. */
 (function () {
   'use strict';
   var exports = {};

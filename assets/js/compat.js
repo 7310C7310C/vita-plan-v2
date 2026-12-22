@@ -99,6 +99,22 @@
     };
   }
 
+  /* Array.prototype.flatMap：EdgeHTML 全系（Edge 79 才有），OpenCC vendor 会调用。 */
+  if (!Array.prototype.flatMap) {
+    Array.prototype.flatMap = function (callback, thisArg) {
+      var out = [];
+      for (var i = 0; i < this.length; i++) {
+        var mapped = callback.call(thisArg, this[i], i, this);
+        if (Array.isArray(mapped)) {
+          for (var j = 0; j < mapped.length; j++) out.push(mapped[j]);
+        } else {
+          out.push(mapped);
+        }
+      }
+      return out;
+    };
+  }
+
   /* Promise.prototype.finally：EdgeHTML < 18 没有（smplr vendor 会调用）。 */
   if (window.Promise && !Promise.prototype.finally) {
     Promise.prototype.finally = function (onFinally) {

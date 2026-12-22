@@ -149,6 +149,7 @@
   }
   /* 本周预加载：只把该曲目实际会显示的谱数据读进内存，不写 CacheStorage。 */
   function prefetchScore(entry){
+    if (window.__vpNoJsonPlayer) return Promise.resolve(false);
     const path = String(entry && entry.file || '');
     if (!validScorePath(path)) return Promise.resolve(false);
     return loadScore(entry).then(()=>true).catch(()=>false);

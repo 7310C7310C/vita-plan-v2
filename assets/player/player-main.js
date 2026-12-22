@@ -1731,7 +1731,7 @@ window.vp2Page = function(dir){
   window.scrollBy(0, dir*step);
 };
 window.vp2Home = function(dir){
-  window.scrollTo(0, dir>0 ? document.documentElement.scrollHeight : 0);
+  window.scrollTo(window.scrollX || 0, dir>0 ? document.documentElement.scrollHeight : 0);
 };
 $("#clearSel").addEventListener("click", ()=>{ clearSelection(true); toast("已取消选择"); });
 

@@ -1150,7 +1150,10 @@ def legacy_edge_checks(browser) -> None:
     ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block", user_agent=ua)
     page = ctx.new_page()
     errs: list[str] = []
+    forbidden: list[str] = []
     page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    page.on("request", lambda r: forbidden.append(r.url)
+            if any(x in r.url for x in ("/data/scores/", "player-frame.html", "/assets/vendor/smplr/")) else None)
     try:
         page.goto(BASE, wait_until="load", timeout=60000)
         wait_app(page)
@@ -1168,6 +1171,8 @@ def legacy_edge_checks(browser) -> None:
         })""")
         if state["frame"] != "none" or not state["imageMode"]:
             fail(f"legacy Edge image viewer not active: {state}")
+        if forbidden:
+            fail(f"legacy Edge image mode must not request JSON/player: {forbidden[:3]}")
         if errs:
             fail("legacy Edge page errors: " + " | ".join(errs[:3]))
     finally:
@@ -1183,6 +1188,7 @@ def legacy_edge_checks(browser) -> None:
       try { Element.prototype.closest = undefined; } catch (e) {}
       try { NodeList.prototype.forEach = undefined; } catch (e) {}
       try { Array.prototype.includes = undefined; } catch (e) {}
+      try { Array.prototype.flatMap = undefined; } catch (e) {}
       try { Promise.prototype.finally = undefined; } catch (e) {}
     """)
     try:
@@ -1193,9 +1199,10 @@ def legacy_edge_checks(browser) -> None:
             closest: typeof Element.prototype.closest,
             nodeForEach: typeof NodeList.prototype.forEach,
             includes: typeof [].includes,
+            flatMap: typeof [].flatMap,
             finally: typeof Promise.prototype.finally
         })""")
-        if any(poly[k] != "function" for k in ("urlsp", "closest", "nodeForEach", "includes", "finally")):
+        if any(poly[k] != "function" for k in ("urlsp", "closest", "nodeForEach", "includes", "flatMap", "finally")):
             fail(f"compat polyfills missing: {poly}")
         page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
         page.wait_for_function("() => window.VP2UI && VP2UI.state && VP2UI.state.ready", timeout=20000)
@@ -1203,6 +1210,36 @@ def legacy_edge_checks(browser) -> None:
             fail("polyfill run: normal UA must still load JSON player")
         if errs:
             fail("polyfill page errors: " + " | ".join(errs[:3]))
+    finally:
+        ctx.close()
+
+    # EdgeHTML 18 UA + 缺 flatMap：播放器保持 JSON 模式，OpenCC 简繁仍可用
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block",
+                              user_agent=ua.replace("Edge/14.14393", "Edge/18.18362"))
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    page.add_init_script("try { Array.prototype.flatMap = undefined; } catch (e) {}")
+    try:
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        wait_score_ready(page)
+        if not page.evaluate("() => VP2UI.has('垂怜曲','001')"):
+            fail("Edge18 UA must keep JSON player")
+        frame = page.frame_locator("#v2Frame")
+        frame.locator("body").evaluate("() => document.getElementById('langBtn').click()")
+        page.wait_for_function("""() => {
+          const f = document.getElementById('v2Frame');
+          try {
+            const w = f.contentWindow;
+            return w.document.getElementById('langBtn').textContent === '繁' &&
+              !w.document.getElementById('globalLoading').classList.contains('show');
+          } catch (e) { return false; }
+        }""", timeout=30000)
+        title = frame.locator("body").evaluate("() => document.title")
+        if "垂憐" not in title:
+            fail(f"Edge18 OpenCC traditional conversion failed: {title!r}")
+        if errs:
+            fail("Edge18 page errors: " + " | ".join(errs[:3]))
     finally:
         ctx.close()
 
