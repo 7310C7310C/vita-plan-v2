@@ -67,7 +67,7 @@
     const code = codeFor(cat);
     return code && state.data.scores ? state.data.scores[code + '/' + id] : null;
   }
-  function has(cat, id){ return !!scoreFor(cat, id); }
+  function has(cat, id){ return !window.__vpNoJsonPlayer && !!scoreFor(cat, id); }
   /* 版本 JSON：v2-scores.json 每个曲目可带 versions:{g|b|a:{file,label}}，缺省回落到原谱 */
   function versionScore(cat, id, versionCode){
     const ent = scoreFor(cat, id);
@@ -106,15 +106,17 @@
     catch(e){ return basePath() + 'data/scores/bundle.json'; }
   }
   /* 全部曲谱打包成一个 gzip 流，首访只下载这一份；打不开时回退逐份源 JSON。 */
-  async function loadScoreBundle(){
-    if (window.VP2Cache && typeof window.VP2Cache.loadBundle === 'function'){
-      return window.VP2Cache.loadBundle(false);
-    }
-    if (fallbackBundle) return fallbackBundle;
-    const res = await fetch(scoreBundleURL(), {cache:'no-store'});
-    if (!res || !res.ok) throw new Error('score bundle unavailable');
-    fallbackBundle = await res.json();
-    return fallbackBundle;
+  function loadScoreBundle(){
+    return __vpAsync(function*(){
+      if (window.VP2Cache && typeof window.VP2Cache.loadBundle === 'function'){
+        return window.VP2Cache.loadBundle(false);
+      }
+      if (fallbackBundle) return fallbackBundle;
+      const res = yield fetch(scoreBundleURL(), {cache:'no-store'});
+      if (!res || !res.ok) throw new Error('score bundle unavailable');
+      fallbackBundle = yield res.json();
+      return fallbackBundle;
+    });
   }
   function errorScore(song){
     return {id:'__error__', title:(song && song.title) || '乐谱加载失败', credit:'',
@@ -122,26 +124,28 @@
       lyricsMode:'note', phrases:[[0]], bars:[{beats:4, chords:[], V:{S:[]}}],
       lyrics:[[]], slurs:[], ties:[], repeat:null};
   }
-  async function loadScore(score){
-    const path = String(score && score.file || '');
-    if (!validScorePath(path)) throw new Error('invalid score path');
-    if (scoreCache.has(path)) return scoreCache.get(path);
-    let data = null;
-    try{
-      const bundle = await loadScoreBundle();
-      const packed = bundle && bundle.format === 'vp2-pack/1' && bundle.scores ? bundle.scores[path] : null;
-      if (packed && window.VP2ScoreFormat && typeof window.VP2ScoreFormat.decode === 'function'){
-        data = window.VP2ScoreFormat.decode(packed);
+  function loadScore(score){
+    return __vpAsync(function*(){
+      const path = String(score && score.file || '');
+      if (!validScorePath(path)) throw new Error('invalid score path');
+      if (scoreCache.has(path)) return scoreCache.get(path);
+      let data = null;
+      try{
+        const bundle = yield loadScoreBundle();
+        const packed = bundle && bundle.format === 'vp2-pack/1' && bundle.scores ? bundle.scores[path] : null;
+        if (packed && window.VP2ScoreFormat && typeof window.VP2ScoreFormat.decode === 'function'){
+          data = window.VP2ScoreFormat.decode(packed);
+        }
+      }catch(e){}
+      if (!data){
+        const url = basePath() + path;
+        const res = yield fetch(url, {cache:'no-store'});
+        if (!res || !res.ok) throw new Error('score unavailable');
+        data = yield res.json();
       }
-    }catch(e){}
-    if (!data){
-      const url = basePath() + path;
-      const res = await fetch(url, {cache:'no-store'});
-      if (!res || !res.ok) throw new Error('score unavailable');
-      data = await res.json();
-    }
-    scoreCache.set(path, data);
-    return data;
+      scoreCache.set(path, data);
+      return data;
+    });
   }
   /* 本周预加载：只把该曲目实际会显示的谱数据读进内存，不写 CacheStorage。 */
   function prefetchScore(entry){
@@ -165,48 +169,50 @@
     loadFrame('about:blank');
   }
 
-  async function enter(cat, song, score, versionCode){
-    const token = ++state.loadToken;
-    const key = scoreKey(score, versionCode);
-    const reuse = frameReadyKey === key && frameDocumentAlive();
-    if (frameKeepTimer){ clearTimeout(frameKeepTimer); frameKeepTimer = 0; }
-    state.active = true; state.image = false; state.ready = reuse;
-    state.cat = cat; state.song = song; state.score = score; state.version = versionCode || 'o';
-    state.playing = false;
-    setPlayUI(false);
-    document.body.classList.add('v2-active', 'v2-json-mode');
-    document.documentElement.classList.add('v2-lock');
-    document.body.classList.remove('v2-image-mode');
-    if (headActions) headActions.style.display = 'flex';
-    if (menuBtn) menuBtn.style.display = '';
-    if (imageBtn){ imageBtn.style.display = ''; imageBtn.textContent = state.uiLang === 'en' ? 'Image' : '图片谱'; }
-    if (menu) menu.classList.remove('open');
-    setAnnot(false);
-    const vc = document.getElementById('viewerContent');
-    if (vc) vc.classList.add('v2-mode');
-    document.title = song.title || '复活计划乐队';
-    /* 同一首谱的 player-frame 还在：直接恢复，不再重新下载/解析/排版。 */
-    if (reuse){
-      const w = frame && frame.contentWindow;
-      state.scoreId = (w && w.__SCORE && w.__SCORE.id) || null;
+  function enter(cat, song, score, versionCode){
+    return __vpAsync(function*(){
+      const token = ++state.loadToken;
+      const key = scoreKey(score, versionCode);
+      const reuse = frameReadyKey === key && frameDocumentAlive();
+      if (frameKeepTimer){ clearTimeout(frameKeepTimer); frameKeepTimer = 0; }
+      state.active = true; state.image = false; state.ready = reuse;
+      state.cat = cat; state.song = song; state.score = score; state.version = versionCode || 'o';
+      state.playing = false;
+      setPlayUI(false);
+      document.body.classList.add('v2-active', 'v2-json-mode');
+      document.documentElement.classList.add('v2-lock');
+      document.body.classList.remove('v2-image-mode');
+      if (headActions) headActions.style.display = 'flex';
+      if (menuBtn) menuBtn.style.display = '';
+      if (imageBtn){ imageBtn.style.display = ''; imageBtn.textContent = state.uiLang === 'en' ? 'Image' : '图片谱'; }
+      if (menu) menu.classList.remove('open');
+      setAnnot(false);
+      const vc = document.getElementById('viewerContent');
+      if (vc) vc.classList.add('v2-mode');
+      document.title = song.title || '复活计划乐队';
+      /* 同一首谱的 player-frame 还在：直接恢复，不再重新下载/解析/排版。 */
+      if (reuse){
+        const w = frame && frame.contentWindow;
+        state.scoreId = (w && w.__SCORE && w.__SCORE.id) || null;
+        state.pendingKey = key;
+        setLoading(false);
+        post('stop');
+        post('resume');
+        return;
+      }
+      state.ready = false;
       state.pendingKey = key;
-      setLoading(false);
-      post('stop');
-      post('resume');
-      return;
-    }
-    state.ready = false;
-    state.pendingKey = key;
-    frameReadyKey = '';
-    setLoading(true);
-    let data;
-    try{ data = await loadScore(score); }
-    catch(e){ data = errorScore(song); }
-    if (token !== state.loadToken || !state.active) return;
-    state.scoreId = (data && data.id) || null;
-    try{ localStorage.setItem('v2.current.score', JSON.stringify(data)); }catch(e){}
-    loadFrame(basePath() + 'player-frame.html');
-    setTimeout(()=>{ if (!state.ready && token === state.loadToken) setLoading(false); }, 6000);
+      frameReadyKey = '';
+      setLoading(true);
+      let data;
+      try{ data = yield loadScore(score); }
+      catch(e){ data = errorScore(song); }
+      if (token !== state.loadToken || !state.active) return;
+      state.scoreId = (data && data.id) || null;
+      try{ localStorage.setItem('v2.current.score', JSON.stringify(data)); }catch(e){}
+      loadFrame(basePath() + 'player-frame.html');
+      setTimeout(()=>{ if (!state.ready && token === state.loadToken) setLoading(false); }, 6000);
+    });
   }
   function leave(){
     state.loadToken++;
@@ -290,11 +296,25 @@
   }
   function setVersionQuery(version){
     try{
-      const url = new URL(location.href);
       const code = versionCode(version);
-      if (!code || code === 'o') url.searchParams.delete('v');
-      else url.searchParams.set('v', code);
-      history.replaceState(history.state, '', url.pathname + url.search);
+      const href = location.href;
+      const hashAt = href.indexOf('#');
+      const hash = hashAt >= 0 ? href.slice(hashAt) : '';
+      const noHash = hashAt >= 0 ? href.slice(0, hashAt) : href;
+      const qAt = noHash.indexOf('?');
+      const path = qAt >= 0 ? noHash.slice(0, qAt) : noHash;
+      const query = qAt >= 0 ? noHash.slice(qAt + 1) : '';
+      const parts = [];
+      if (query){
+        const pairs = query.split('&');
+        for (let i = 0; i < pairs.length; i++){
+          if (!pairs[i]) continue;
+          if (pairs[i].split('=')[0] === 'v') continue;
+          parts.push(pairs[i]);
+        }
+      }
+      if (code && code !== 'o') parts.push('v=' + encodeURIComponent(code));
+      history.replaceState(history.state, '', path + (parts.length ? '?' + parts.join('&') : '') + hash);
     }catch(e){}
   }
   function handleRoute(songsData){

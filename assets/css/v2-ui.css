@@ -3,7 +3,7 @@
 .viewer-content.v2-mode .sheet-container{display:none}
 .viewer-content.v2-mode .v2-frame{display:block}
 .v2-frame{display:none;width:100%;height:100%;border:0;background:#f7f3ea}
-.viewer-content.v2-mode .v2-frame{position:absolute;inset:0;width:100%;height:100%}
+.viewer-content.v2-mode .v2-frame{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%}
 
 body.v2-image-mode #v2MenuBtn{display:none}
 .viewer-topbar{position:fixed;top:20px;left:70px;right:70px;height:40px;display:flex;align-items:center;gap:8px;z-index:110;pointer-events:none;min-width:0}
@@ -41,10 +41,10 @@ body.v2-image-mode #v2QuickPauseBtn{display:none!important}
 .v2-menu.open{display:block}
 .v2-menu-x{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:8px;border:none;background:transparent;color:#cfc3b2;font-size:1.15rem;line-height:1;cursor:pointer}
 .v2-menu-x:hover{background:rgba(255,255,255,.1);color:#fff}
-.v2-menu .v2-row{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:10px;align-items:center;margin:7px 0;font-size:.82rem}
+.v2-menu .v2-row{display:flex;align-items:center;margin:7px 0;font-size:.82rem}
 .v2-menu .v2-row.no-label{display:flex;gap:6px}
-.v2-menu .v2-row label{color:#cfc3b2;min-width:0;white-space:nowrap;font-size:.78rem;letter-spacing:.02em}
-.v2-menu .v2-ctl{display:flex;align-items:center;gap:6px;min-width:0}
+.v2-menu .v2-row label{color:#cfc3b2;min-width:0;white-space:nowrap;font-size:.78rem;letter-spacing:.02em;flex:0 0 52px;padding-right:10px;box-sizing:border-box}
+.v2-menu .v2-ctl{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
 .v2-menu .v2-row.no-label .v2-btn{flex:1 1 0;min-width:0}
 .v2-menu .v2-ctl > .v2-btn{flex:1 1 0;min-width:0;padding:0 4px}
 /* 320 窄屏底栏压缩，避免两端裁切 */

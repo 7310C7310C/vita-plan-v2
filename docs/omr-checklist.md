@@ -44,3 +44,4 @@
 - 延音 dash 曾用字体字符导致不对齐；改为置中线（同数字宽、3px 厚），中心与音符数字对齐。
 - 夜间模式曾硬编码黑色导致歌词不可见；改用 `--score-ink`，歌词正文纯黑。
 - 旧 WebView（华为 C5）不支持双位置色标 `color 0 1.3px`，整条 `background-image` 会失效导致无小节线；改用传统写法 `color 0, color 1.3px`。
+- Win10 EdgeHTML（Edge ≤18）不支持 async/await、对象展开、解构/for-of 等现代语法；公开脚本改用 `compat.js` 的 generator 协程与 `Object.assign`，EdgeHTML ≤15 缺 unprefixed CSS grid/custom properties 时自动回落图片谱。

@@ -1143,6 +1143,70 @@ def static_html_checks() -> None:
             fail(f"{name}: inline style attribute must be moved to CSS")
 
 
+def legacy_edge_checks(browser) -> None:
+    """Win10 EdgeHTML ≤15：主站脚本兼容并自动回落图片谱；polyfill 可替代缺失 API。"""
+    ua = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/64.0.3282.140 Safari/537.36 Edge/14.14393")
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block", user_agent=ua)
+    page = ctx.new_page()
+    errs: list[str] = []
+    page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    try:
+        page.goto(BASE, wait_until="load", timeout=60000)
+        wait_app(page)
+        info = page.evaluate("() => ({noJson: window.__vpNoJsonPlayer === true, has: VP2UI.has('垂怜曲','001')})")
+        if not info["noJson"] or info["has"]:
+            fail(f"legacy Edge must use image fallback for JSON songs: {info}")
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        page.wait_for_function("() => getComputedStyle(document.getElementById('viewer-view')).display === 'flex'", timeout=20000)
+        page.wait_for_function(
+            "() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }",
+            timeout=20000)
+        state = page.evaluate("""() => ({
+            frame: getComputedStyle(document.getElementById('v2Frame')).display,
+            imageMode: document.body.classList.contains('v2-image-mode')
+        })""")
+        if state["frame"] != "none" or not state["imageMode"]:
+            fail(f"legacy Edge image viewer not active: {state}")
+        if errs:
+            fail("legacy Edge page errors: " + " | ".join(errs[:3]))
+    finally:
+        ctx.close()
+
+    # 去掉 Chromium 原生 API，验证 compat.js polyfill 链（URLSearchParams/closest/NodeList.forEach/Promise.finally）
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    page.add_init_script("""
+      try { delete window.URLSearchParams; } catch (e) {}
+      try { Element.prototype.closest = undefined; } catch (e) {}
+      try { NodeList.prototype.forEach = undefined; } catch (e) {}
+      try { Array.prototype.includes = undefined; } catch (e) {}
+      try { Promise.prototype.finally = undefined; } catch (e) {}
+    """)
+    try:
+        page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+        wait_app(page)
+        poly = page.evaluate("""() => ({
+            urlsp: typeof URLSearchParams,
+            closest: typeof Element.prototype.closest,
+            nodeForEach: typeof NodeList.prototype.forEach,
+            includes: typeof [].includes,
+            finally: typeof Promise.prototype.finally
+        })""")
+        if any(poly[k] != "function" for k in ("urlsp", "closest", "nodeForEach", "includes", "finally")):
+            fail(f"compat polyfills missing: {poly}")
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        page.wait_for_function("() => window.VP2UI && VP2UI.state && VP2UI.state.ready", timeout=20000)
+        if not page.evaluate("() => VP2UI.has('垂怜曲','001')"):
+            fail("polyfill run: normal UA must still load JSON player")
+        if errs:
+            fail("polyfill page errors: " + " | ".join(errs[:3]))
+    finally:
+        ctx.close()
+
+
 def polish_checks(browser) -> None:
     """圆钮无缝隙 / 中En 字号固定 / 轻触振动 / 查看器开关与切歌过渡。"""
     # --- 圆钮：历史图标单圈、无 border、纸边为 inset 阴影；中/En 用 SVG 固定字号 ---
@@ -2912,6 +2976,7 @@ def main() -> int:
         ctx.close()
 
         # 杂志主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
+        legacy_edge_checks(browser)
         theme_checks(browser)
         scheme_checks(browser)
         s12_surface_checks(browser)

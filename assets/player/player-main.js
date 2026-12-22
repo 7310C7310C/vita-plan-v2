@@ -172,7 +172,7 @@ const GM_GROUPS = [
 ];
 
 const TIMBRES = {};
-GM_GROUPS.forEach(g=>g.items.forEach(([id,label])=>{ TIMBRES[id] = {label, group:g.name, gain:g.gain}; }));
+GM_GROUPS.forEach(g=>g.items.forEach((item)=>{ const id=item[0], label=item[1]; TIMBRES[id] = {label, group:g.name, gain:g.gain}; }));
 
 const LYRIC_FONTS = {
   serif:'"Noto Serif TC","Noto Serif SC","Noto Serif CJK TC","Noto Serif CJK SC","Songti TC","Songti SC",STSong,SimSun,serif',
@@ -200,7 +200,13 @@ function midiToJianpu(m){
   }
   return {deg:idx||1, acc, oct};
 }
-function noteHTML(jp,{underline=0,dot=0,beam=false,beamLast=false,noOctDot=false}={}){
+function noteHTML(jp, opts){
+  opts = opts || {};
+  const underline = opts.underline === undefined ? 0 : opts.underline;
+  const dot = opts.dot === undefined ? 0 : opts.dot;
+  const beam = opts.beam === undefined ? false : opts.beam;
+  const beamLast = opts.beamLast === undefined ? false : opts.beamLast;
+  const noOctDot = opts.noOctDot === undefined ? false : opts.noOctDot;
   let dots = "";
   const n = noOctDot ? 0 : Math.min(Math.abs(jp.oct),2);
   const lowTop = underline ? 0.22 : 0.07;
@@ -228,13 +234,13 @@ function layoutVoice(bar,v){
   });
   buckets.forEach((list,c)=>{
     if (!list.length) return;
-    if (list.some(({ev})=>ev[4] === 3 || Math.abs(ev[1]-1/3) < 0.01)){
+    if (list.some((item)=>{ const ev=item.ev; return ev[4] === 3 || Math.abs(ev[1]-1/3) < 0.01; })){
       cells[c] = {type:"triplet",list};
       return;
     }
     const singleLong = list.length===1 && Math.abs(list[0].ev[0]-c)<1e-6 && list[0].ev[1]>=0.999;
     if (singleLong){
-      const {ev,idx} = list[0];
+      const ev = list[0].ev, idx = list[0].idx;
       cells[c] = {type:"note",ev,idx};
       const span = Math.round(ev[1]);
       for (let k=1;k<span && c+k<n;k++) if (cells[c+k].type==="empty") cells[c+k] = {type:"tail",ev,idx,from:c};
@@ -252,7 +258,7 @@ let LINE_OF_BAR = {};
 const SCORE_PITCHES = (()=>{
   const s = new Set();
   SCORE.bars.forEach(b=>VOICES.forEach(v=>(b.V[v]||[]).forEach(ev=>s.add(ev[2]))));
-  return [...s].sort((a,b)=>a-b);
+  return Array.from(s).sort((a,b)=>a-b);
 })();
 
 /* ============================================================
@@ -299,12 +305,13 @@ function soundfontStorage(mod){
   const st = mod.CacheStorage();
   if (!st || typeof st.fetch !== "function") return st;
   const orig = st.fetch.bind(st);
-  st.fetch = async (url)=>{
-    const res = await orig(url);
+  st.fetch = function(url){
+    return __vpAsync(function*(){
+    const res = yield orig(url);
     try{
       const m = String(url).match(/\/soundfonts\/MusyngKite\/([^/?]+)-mp3\.js(?:\?|$)/);
       if (m && res && res.ok){
-        const text = await res.clone().text();
+        const text = yield res.clone().text();
         if (text.indexOf("MIDI.Soundfont.") < 0){
           const body = text.replace(/^[\s\S]*?var\s+MIDI\s*=\s*/, "").trim()
             .replace(/\s*}\s*$/, ",\n}");   /* smplr 的解析器要求最后一个属性后也有逗号 */
@@ -320,6 +327,7 @@ function soundfontStorage(mod){
       }
     }catch(e){}
     return res;
+    });
   };
   return st;
 }
@@ -362,7 +370,7 @@ class Engine{
     this.score.bars.forEach((bar,bi)=>{
       VOICES.forEach(v=>{
         (bar.V[v]||[]).forEach((ev,i)=>{
-          const [b,d,p,syl] = ev;
+          const b=ev[0], d=ev[1], p=ev[2], syl=ev[3];
           evs.push({bar:bi,voice:v,idx:i,beat:BAR_START[bi]+b,dur:d,midi:p,syl});
         });
       });
@@ -370,7 +378,7 @@ class Engine{
     /* 同音连音线＝延音：后音不再发声，并入前音时值 */
     const byKey = new Map();
     evs.forEach(ev=>byKey.set(ev.bar+":"+ev.voice+":"+ev.idx, ev));
-    SLURS.forEach(([bi,v,i1,i2])=>{
+    SLURS.forEach(function(slur){ const bi=slur[0], v=slur[1], i1=slur[2], i2=slur[3];
       const group = [];
       for (let k=i1;k<=i2;k++){ const e = byKey.get(bi+":"+v+":"+k); if (e) group.push(e); }
       if (group.length < 2) return;
@@ -381,7 +389,7 @@ class Engine{
       for (let k=1;k<group.length;k++) group[k].skip = true;
     });
     /* 跨小节同音连音线＝延音：后音不发声，并把前音时值补到后音结束 */
-    TIES.forEach(([a,b])=>{
+    TIES.forEach(function(tie){ const a=tie[0], b=tie[1];
       const e1 = byKey.get(a[0]+":"+a[1]+":"+a[2]);
       const e2 = byKey.get(b[0]+":"+b[1]+":"+b[2]);
       if (!e1 || !e2 || e1.midi !== e2.midi) return;
@@ -399,7 +407,10 @@ class Engine{
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC){ this.audioSupported = false; return null; }
     try { this.ctx = new AC({latencyHint:"interactive"}); }
-    catch(e){ this.audioSupported = false; return null; }
+    catch(e){
+      try { this.ctx = new AC(); }
+      catch(e2){ this.audioSupported = false; return null; }
+    }
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
     const comp = this.ctx.createDynamicsCompressor();
@@ -443,30 +454,31 @@ class Engine{
   isTimbreReady(){
     return this.instName === this.timbre && !!this.inst;
   }
-  async loadTimbre(id){
+  loadTimbre(id){
+    return __vpAsync(function*(){
     const def = TIMBRES[id];
     if (!def) return null;
     if (this.instName === id && this.inst) return this.inst;
     if (this.sampleFailed && this.instName === id) return null;
     /* 切换音色时允许重试；同一音色连续失败仍保持合成音，避免反复拉大文件 */
     if (this.sampleFailed) this.sampleFailed = false;
-    if (this.loading){ try{ await this.loading; }catch(e){} }
+    if (this.loading){ try{ yield this.loading; }catch(e){} }
     if (this.instName === id && this.inst) return this.inst;
     /* 等待期间可能有另一个 caller 已启动新载入；再等一次，避免同一音色重复下载 */
-    if (this.loading){ try{ await this.loading; }catch(e){} }
+    if (this.loading){ try{ yield this.loading; }catch(e){} }
     if (this.instName === id && this.inst) return this.inst;
     /* 新的载入重置起播等待预算；第一次 play 时再开始计 3 秒 */
     this.sampleWaitDeadline = 0;
-    this.loading = (async ()=>{
+    this.loading = __vpAsync(function*(){
       try{
-        const mod = await import(new URL("assets/vendor/smplr/index.js", location.href).href)
-          .catch(()=>import("https://cdn.jsdelivr.net/npm/smplr@1.2.0/dist/index.mjs"));
+        const mod = yield loadSmplr();
         const ctx = this.ensureCtx();
         if (!ctx) return null;
         const baseOpts = {
           destination:this.instGain,
           notesToLoad:{notes:SCORE_PITCHES, fallback:"nearest"},
-          onLoadProgress:({loaded,total})=>{
+          onLoadProgress:(progress)=>{
+            const loaded=progress.loaded, total=progress.total;
             this.progress = {loaded,total,id};
             if (this.onProgress) this.onProgress(this.progress);
           }
@@ -477,13 +489,13 @@ class Engine{
         let inst = null;
         try{
           /* 优先使用本站裁剪后的音色；失败再回退 GitHub Pages 原地址 */
-          inst = mod.Soundfont(ctx, {...baseOpts,
-            instrumentUrl:new URL(`soundfonts/MusyngKite/${id}-mp3.js?v=1`, location.href).href});
-          await inst.ready;
+          inst = mod.Soundfont(ctx, Object.assign({}, baseOpts,
+            {instrumentUrl:new URL(`soundfonts/MusyngKite/${id}-mp3.js?v=1`, location.href).href}));
+          yield inst.ready;
         }catch(e){
           if (inst && inst.dispose){ try{ inst.dispose(); }catch(_e){} }
-          inst = mod.Soundfont(ctx, {...baseOpts, instrument:id, kit:"MusyngKite"});
-          await inst.ready;
+          inst = mod.Soundfont(ctx, Object.assign({}, baseOpts, {instrument:id, kit:"MusyngKite"}));
+          yield inst.ready;
         }
         if (this.instGain) this.instGain.gain.value = def.gain || 1;
         if (this.inst && this.inst.dispose){ try{ this.inst.dispose(); }catch(e){} }
@@ -496,12 +508,14 @@ class Engine{
         if (this.onProgress) this.onProgress(null);
         return null;
       }finally{ this.loading = null; }
-    })();
-    try { return await this.loading; }
+    }, this);
+    try { return yield this.loading; }
     finally { this.loading = null; }
+    }, this);
   }
 
-  async play(fromBeat, keepRepeat){
+  play(fromBeat, keepRepeat){
+    return __vpAsync(function*(){
     const token = ++this.playToken;
     this.playPending = true;
     /* 立即停掉目前播放與已排程音符/節拍，避免重複點擊時疊音 */
@@ -518,7 +532,7 @@ class Engine{
         if (this.onUnavailable) this.onUnavailable();
       }
     } else if (ctx.state!=="running"){
-      try{ await Promise.race([ctx.resume(), sleep(420)]); }catch(e){}
+      try{ yield Promise.race([ctx.resume(), sleep(420)]); }catch(e){}
     }
     if (token !== this.playToken) return;
     /* ctx.resume() 等待期间切到后台：不要接着起播，避免在背景出声 */
@@ -545,7 +559,7 @@ class Engine{
       const remain = Math.max(0, this.sampleWaitDeadline - performance.now());
       if (remain > 0){
         if (this.onSampleWait) this.onSampleWait(id);
-        const inst = await Promise.race([loaded, sleep(remain)]).catch(()=>null);
+        const inst = yield Promise.race([loaded, sleep(remain)]).catch(()=>null);
         if (token !== this.playToken) return;
         /* 等待期间切到后台就不再起播，避免在背景突然出声 */
         if (document.visibilityState === "hidden"){ this.playPending = false; return; }
@@ -565,6 +579,7 @@ class Engine{
     if (!useSample && ctx && !blocked && !this.sampleFailed && !this.isTimbreReady()){
       if (this.onSynthWhileLoading) this.onSynthWhileLoading(this.timbre);
     }
+    }, this);
   }
   pause(){
     this.playToken++;
@@ -734,7 +749,7 @@ class Engine{
     g.gain.setValueAtTime(0.0001,t0);
     g.gain.exponentialRampToValueAtTime(0.16,t0+0.006);
     g.gain.exponentialRampToValueAtTime(0.0001,t0+Math.min(dur+0.15,2.2));
-    [[1,1,"triangle"],[2,.35,"sine"],[3,.15,"sine"]].forEach(([m,a,type])=>{
+    [[1,1,"triangle"],[2,.35,"sine"],[3,.15,"sine"]].forEach((item)=>{ const m=item[0], a=item[1], type=item[2];
       const o = ctx.createOscillator(), og = ctx.createGain();
       o.type = type; o.frequency.value = base*m; og.gain.value = a;
       o.connect(og); og.connect(g);
@@ -796,10 +811,10 @@ document.documentElement.style.setProperty("--scale", (scale/100) * 1.2);
 
 const evId = (bi,v,i)=>`${bi}:${v}:${i}`;
 const ICONS = {
-  play:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.5-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>',
-  pause:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/></svg>',
-  sun:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-  moon:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>'
+  play:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.5-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"></path></svg>',
+  pause:'<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2"></rect><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"></rect></svg>',
+  sun:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>',
+  moon:'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>'
 };
 
 function escHtml(v){ return String(v==null?"":v).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -983,12 +998,12 @@ function renderBar(bi, verseIdxs, hasHum){
   const chordCells = Array.from({length:n},()=>"");
   /* 贝司版：原图在音符上方标「弦.品」（3.3 等），不写和弦名；随变调夹保音高换算 */
   const markMode = !!SCORE.markMode;
-  (bar.chords||[]).forEach(([b,label])=>{
+  (bar.chords||[]).forEach(function(item){ const b=item[0], label=item[1];
     const c = Math.min(n-1,Math.max(0,Math.round(b)));
     chordCells[c] = chordCells[c] ? chordCells[c]+" · "+label : label;
   });
   if (markMode){
-    (bar.marks||[]).forEach(([b,label])=>{
+    (bar.marks||[]).forEach(function(item){ const b=item[0], label=item[1];
       const c = Math.min(n-1,Math.max(0,Math.round(b)));
       chordCells[c] = chordCells[c] ? chordCells[c]+" · "+label : label;
     });
@@ -1043,7 +1058,7 @@ function renderBar(bi, verseIdxs, hasHum){
         r += `<div class="cell${align}">${SCORE.compound ? '' : `<span class="tail" data-bs="${ci}" data-bd="1">–</span>`}</div>`;
       } else if (cell.type==="sub"){
         r += `<div class="cell sub">`;
-        cell.list.forEach(({ev,idx}, ni)=>{
+        cell.list.forEach(function(item, ni){ const ev=item.ev, idx=item.idx;
           const d = ev[1];
           let underline=0, dot=0;
           if (SCORE.compound){ underline = d===1?1:0; dot = (d===3||d===5)?1:0; }
@@ -1055,7 +1070,7 @@ function renderBar(bi, verseIdxs, hasHum){
         r += `</div>`;
       } else {
         let inner = "";
-        cell.list.forEach(({ev,idx})=>{
+        cell.list.forEach(function(item){ const ev=item.ev, idx=item.idx;
           const nh = noteHTML(midiToJianpu(ev[2]));
           inner += `<span class="note ${nh.cls}" data-id="${evId(bi,v,idx)}" data-bs="${ev[0]}" data-bd="${ev[1]}" data-bar="${bi}" data-voice="${v}" data-idx="${idx}">${nh.html}</span>`;
         });
@@ -1082,7 +1097,7 @@ function renderBar(bi, verseIdxs, hasHum){
         txt = (s!==null && s!==undefined && verse[s]) ? verse[s] : "";
       } else if (cell.type==="sub"){
         r += `<div class="cell sub">`;
-        cell.list.forEach(({ev})=>{
+        cell.list.forEach(function(item){ const ev=item.ev;
           const s = ev[3];
           const t = (s!==null && s!==undefined && verse[s]) ? verse[s] : "";
           const left = (ev[0]-ci)*100, width = Math.max(22, ev[1]*100);
@@ -1325,7 +1340,7 @@ function drawSlurs(){
   });
   TIES.forEach(t=>{ if (t[2] !== "playonly") pairs.push([t[0][0],t[0][1],t[0][2],t[1][0],t[1][1],t[1][2]]); });
   const items = [];
-  pairs.forEach(([b1,v1,i1,b2,v2,i2])=>{
+  pairs.forEach(function(pair){ const b1=pair[0], v1=pair[1], i1=pair[2], b2=pair[3], v2=pair[4], i2=pair[5];
     const l1 = LINE_OF_BAR[b1], l2 = LINE_OF_BAR[b2];
     if (l1===undefined || l2===undefined) return;
     const line1 = lineEls[l1], line2 = lineEls[l2];
@@ -1388,7 +1403,7 @@ function drawSlurs(){
     svg.setAttribute("class","slur-layer");
     svg.setAttribute("width", base.width);
     svg.setAttribute("height", base.height);
-    svg.innerHTML = paths.map(d=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>`).join("");
+    svg.innerHTML = paths.map(d=>`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"></path>`).join("");
     line.appendChild(svg);
   });
 }
@@ -1473,7 +1488,8 @@ function updateSelBands(){
     line.appendChild(band);
   });
 }
-function clearSelection(stopPlayback=true){
+function clearSelection(stopPlayback){
+  if (stopPlayback === undefined) stopPlayback = true;
   sel = null;
   applySelectionUI();
   if (stopPlayback){
@@ -1490,10 +1506,12 @@ function previewSelection(a,b,startBeat,endBeat,na,nb){
   sel.nb = nb || null;
   applySelectionUI();
 }
-async function selectAndLoop(a,b){
-  if (typeof a === "number") previewSelection(a,b);
-  if (!sel) return;
-  await playFrom(selStartBeat());
+function selectAndLoop(a,b){
+  return __vpAsync(function*(){
+    if (typeof a === "number") previewSelection(a,b);
+    if (!sel) return;
+    yield playFrom(selStartBeat());
+  });
 }
 
 function barAtPoint(x,y){
@@ -1659,25 +1677,29 @@ function setPlayUI(playing){
   const stop = $("#stopBtn");
   if (stop) stop.style.display = playing ? "" : "none";
 }
-async function playFrom(beat, keepRepeat){
-  if (annotMode) return;
-  if (!confirmPlayInQuietHour()){ setPlayUI(false); return; }
-  const p = engine.play(beat, keepRepeat);
-  setPlayUI(engine.playing || engine.playPending);   /* 等待音源时父页也能显示“暂停” */
-  await p;
-  setPlayUI(engine.playing || engine.playPending);
+function playFrom(beat, keepRepeat){
+  return __vpAsync(function*(){
+    if (annotMode) return;
+    if (!confirmPlayInQuietHour()){ setPlayUI(false); return; }
+    const p = engine.play(beat, keepRepeat);
+    setPlayUI(engine.playing || engine.playPending);   /* 等待音源时父页也能显示“暂停” */
+    yield p;
+    setPlayUI(engine.playing || engine.playPending);
+  });
 }
-async function togglePlay(){
-  if (engine.playing || engine.playPending){ engine.pause(); setPlayUI(false); return; }
-  if (annotMode) return;
-  let from;
-  if (sel){
-    from = (engine.anchorBeat >= engine.rangeEnd-1e-6 || engine.anchorBeat < engine.rangeStart)
-      ? engine.rangeStart : engine.anchorBeat;
-  } else {
-    from = engine.anchorBeat >= engine.totalBeats-1e-6 ? 0 : engine.anchorBeat;
-  }
-  await playFrom(from, true);
+function togglePlay(){
+  return __vpAsync(function*(){
+    if (engine.playing || engine.playPending){ engine.pause(); setPlayUI(false); return; }
+    if (annotMode) return;
+    let from;
+    if (sel){
+      from = (engine.anchorBeat >= engine.rangeEnd-1e-6 || engine.anchorBeat < engine.rangeStart)
+        ? engine.rangeStart : engine.anchorBeat;
+    } else {
+      from = engine.anchorBeat >= engine.totalBeats-1e-6 ? 0 : engine.anchorBeat;
+    }
+    yield playFrom(from, true);
+  });
 }
 $("#playBtn").addEventListener("click", togglePlay);
 $("#stopBtn").addEventListener("click", ()=>{ engine.stop(); setPlayUI(false); highlight(-1); });
@@ -1706,10 +1728,10 @@ window.addEventListener("keydown",(e)=>{
 });
 window.vp2Page = function(dir){
   const step = Math.max(320, window.innerHeight - 60);
-  window.scrollBy({top: dir*step, behavior:"auto"});
+  window.scrollBy(0, dir*step);
 };
 window.vp2Home = function(dir){
-  window.scrollTo({top: dir>0 ? document.documentElement.scrollHeight : 0, behavior:"auto"});
+  window.scrollTo(0, dir>0 ? document.documentElement.scrollHeight : 0);
 };
 $("#clearSel").addEventListener("click", ()=>{ clearSelection(true); toast("已取消选择"); });
 
@@ -1758,7 +1780,7 @@ const timbreEl = $("#timbre");
 GM_GROUPS.forEach(g=>{
   const og = document.createElement("optgroup");
   og.label = g.name;
-  g.items.forEach(([id,label])=>{
+  g.items.forEach(function(item){ const id=item[0], label=item[1];
     const o = document.createElement("option");
     o.value = id; o.textContent = label;
     og.appendChild(o);
@@ -1843,14 +1865,29 @@ function loadScript(src){
     document.head.appendChild(s);
   });
 }
-async function ensureOpenCC(){
-  if (window.OpenCC) return window.OpenCC;
-  if (!ocLoading){
-    ocLoading = loadScript(new URL("assets/vendor/opencc/full.js", location.href).href)
-      .catch(()=>loadScript("https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js"));
+let smplrLoading = null;
+function loadSmplr(){
+  if (window.Smplr) return Promise.resolve(window.Smplr);
+  if (!smplrLoading){
+    smplrLoading = loadScript(new URL("assets/vendor/smplr/index.legacy.js?v=1", location.href).href)
+      .then(function(){
+        if (!window.Smplr) throw new Error("smplr unavailable");
+        return window.Smplr;
+      })
+      .catch(function(e){ smplrLoading = null; throw e; });
   }
-  await ocLoading;
-  return window.OpenCC;
+  return smplrLoading;
+}
+function ensureOpenCC(){
+  return __vpAsync(function*(){
+    if (window.OpenCC) return window.OpenCC;
+    if (!ocLoading){
+      ocLoading = loadScript(new URL("assets/vendor/opencc/full.js", location.href).href)
+        .catch(()=>loadScript("https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js"));
+    }
+    yield ocLoading;
+    return window.OpenCC;
+  });
 }
 function convertTree(root){
   if (!root) return;
@@ -1872,36 +1909,40 @@ function convertTree(root){
 function vp2LangState(state){
   try{ parent.postMessage({type:'vp2:lang', state:state, lang:lang}, location.origin); }catch(e){}
 }
-async function applyLang(){
-  vp2LangState('loading');
-  if (lang === "t"){
-    try{
-      const OC = await ensureOpenCC();
-      if (!conv) conv = OC.Converter({from:"cn", to:"tw"});
-    }catch(e){
-      lang = "s"; saveSettings(); toast("简繁转换需要连网，已暂停");
-      vp2LangState('failed');
-      return;
+function applyLang(){
+  return __vpAsync(function*(){
+    vp2LangState('loading');
+    if (lang === "t"){
+      try{
+        const OC = yield ensureOpenCC();
+        if (!conv) conv = OC.Converter({from:"cn", to:"tw"});
+      }catch(e){
+        lang = "s"; saveSettings(); toast("简繁转换需要连网，已暂停");
+        vp2LangState('failed');
+        return;
+      }
     }
-  }
-  convertTree(document.body);
-  document.title = (lang === "t" && conv) ? conv(SCORE.title) : SCORE.title;
-  $("#langBtn").textContent = lang === "s" ? "简" : "繁";
-  vp2LangState('ready');
+    convertTree(document.body);
+    document.title = (lang === "t" && conv) ? conv(SCORE.title) : SCORE.title;
+    $("#langBtn").textContent = lang === "s" ? "简" : "繁";
+    vp2LangState('ready');
+  });
 }
 const globalLoading = $("#globalLoading");
-$("#langBtn").addEventListener("click", async ()=>{
-  lang = lang === "s" ? "t" : "s";
-  saveSettings();
-  globalLoading.classList.add("show");
-  $("#langBtn").textContent = lang === "s" ? "简" : "繁";
-  try {
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-    await applyLang();
-    await new Promise(r=>setTimeout(r,120));
-  } finally {
-    globalLoading.classList.remove("show");
-  }
+$("#langBtn").addEventListener("click", function(){
+  return __vpAsync(function*(){
+    lang = lang === "s" ? "t" : "s";
+    saveSettings();
+    globalLoading.classList.add("show");
+    $("#langBtn").textContent = lang === "s" ? "简" : "繁";
+    try {
+      yield new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      yield applyLang();
+      yield new Promise(r=>setTimeout(r,120));
+    } finally {
+      globalLoading.classList.remove("show");
+    }
+  });
 });
 
 /* ---------- 重置 ---------- */
@@ -1949,7 +1990,8 @@ function scrollPageTo(y){
   }
 }
 let lastFollowAt = 0, lastManualX = 0, autoXAt = 0;
-function smoothScrollXY(targetY, targetX, duration=380){
+function smoothScrollXY(targetY, targetX, duration){
+  if (duration === undefined) duration = 380;
   const startY = pageScrollY(), startX = scoreEl.scrollLeft;
   const dY = (targetY === null) ? 0 : targetY - startY;
   const dX = (targetX === null) ? 0 : targetX - startX;
@@ -2022,7 +2064,7 @@ scoreEl.addEventListener("scroll", ()=>{
 function highlight(pos){
   const active = new Set();
   if (pos >= 0 && engine.playing){
-    for (const t of tokens){
+    for (let ti=0; ti<tokens.length; ti++){ const t = tokens[ti];
       const abs = BAR_START[+t.bi] + t.bs;
       if (abs <= pos+1e-6 && pos < abs + t.bd - 1e-6) active.add(t.el);
     }

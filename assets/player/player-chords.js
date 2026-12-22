@@ -80,7 +80,8 @@ function closeChordPop(){
   const p=document.getElementById('chordPop');
   if (p){ p.classList.remove('open'); p.setAttribute('aria-hidden','true'); }
 }
-async function openChordPop(text){
+function openChordPop(text){
+  return __vpAsync(function*(){
   const pop=document.getElementById('chordPop'), title=document.getElementById('chordPopTitle'), body=document.getElementById('chordPopBody');
   if (!pop || !body) return;
   pop.classList.add('open'); pop.setAttribute('aria-hidden','false');
@@ -88,7 +89,7 @@ async function openChordPop(text){
   body.textContent = '';
   const loading=document.createElement('div'); loading.className='chord-loading'; loading.textContent='指法加载中…'; body.appendChild(loading);
   try{
-    const db=await getChordDB();
+    const db=yield getChordDB();
     body.textContent='';
     const names=String(text).split(' · ').filter(Boolean).slice(0,4);
     names.forEach(name=>{
@@ -109,6 +110,7 @@ async function openChordPop(text){
   }catch(e){
     body.textContent=''; const err=document.createElement('div'); err.className='chord-empty'; err.textContent='指法数据加载失败，请联网后重试'; body.appendChild(err);
   }
+  });
 }
 document.addEventListener('pointerdown', function(e){
   if (annotMode) return;

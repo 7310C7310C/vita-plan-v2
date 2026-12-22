@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261221152636';
+const jsonVersion = '20261222183500';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
@@ -13,36 +13,38 @@ function versionedImageUrl(path) {
 }
 
 // 加载数据的函数
-async function loadSongsData() {
-    /* 先等首页内联脚本清掉旧 SW/CacheStorage，确保本次拿到最新曲目数据 */
-    try{
-        if (window.__vpCachePurge) await window.__vpCachePurge;
-    }catch(e){}
-    fetch(`data/songs.json?v=${jsonVersion}`, {cache:'no-cache'})
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('网络响应错误');
-            }
-            return response.json();
-        })
-        .then(data => {
-            songsData = data;
-            // 数据加载完成后，调用所有初始化函数
-            initApp();
-            /* 深链载入：先把当前条目标记为锚点，再让 handleRoute 正常 push 路由条目。
-               这样 × / 页内返回 / 浏览器后退都会先落到锚点，由 syncViewFromUrl 转成首页，
-               既不会卡在同址条目，也不会直接离站。 */
-            if (window.VP2UI && VP2UI.handleRoute) {
-                try {
-                    if (isV2DeepLink()) history.replaceState({v2: true, view: 'anchor', depth: 0}, '');
-                } catch (e) {}
-                VP2UI.handleRoute(data);
-            }
-        })
-        .catch(error => {
-            console.error('加载歌曲数据失败:', error);
-            document.body.innerHTML = '<p>无法加载歌曲数据，请刷新页面重试。</p>';
-        });
+function loadSongsData() {
+    return __vpAsync(function* () {
+        /* 先等首页内联脚本清掉旧 SW/CacheStorage，确保本次拿到最新曲目数据 */
+        try{
+            if (window.__vpCachePurge) yield window.__vpCachePurge;
+        }catch(e){}
+        fetch(`data/songs.json?v=${jsonVersion}`, {cache:'no-cache'})
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('网络响应错误');
+                }
+                return response.json();
+            })
+            .then(data => {
+                songsData = data;
+                // 数据加载完成后，调用所有初始化函数
+                initApp();
+                /* 深链载入：先把当前条目标记为锚点，再让 handleRoute 正常 push 路由条目。
+                   这样 × / 页内返回 / 浏览器后退都会先落到锚点，由 syncViewFromUrl 转成首页，
+                   既不会卡在同址条目，也不会直接离站。 */
+                if (window.VP2UI && VP2UI.handleRoute) {
+                    try {
+                        if (isV2DeepLink()) history.replaceState({v2: true, view: 'anchor', depth: 0}, '');
+                    } catch (e) {}
+                    VP2UI.handleRoute(data);
+                }
+            })
+            .catch(error => {
+                console.error('加载歌曲数据失败:', error);
+                document.body.innerHTML = '<p>无法加载歌曲数据，请刷新页面重试。</p>';
+            });
+    });
 }
 
 // 语言配置
@@ -809,7 +811,8 @@ function isV2DeepLink() {
 const SCHEME_CLASSES = ['scheme-s12'];
 
 function clearSchemeTheme() {
-    document.body.classList.remove('scheme-theme', ...SCHEME_CLASSES);
+    document.body.classList.remove('scheme-theme');
+    for (let i = 0; i < SCHEME_CLASSES.length; i++) document.body.classList.remove(SCHEME_CLASSES[i]);
     for (let i = 1; i <= 20; i++) document.body.classList.remove('scheme-s' + i);
 }
 
@@ -1121,7 +1124,8 @@ function toggleLanguage() {
 }
 
 // 获取翻译
-function t(key, section = null) {
+function t(key, section) {
+    if (section === undefined) section = null;
     if (section) {
         return translations[currentLanguage][section][key] || key;
     }
@@ -1444,10 +1448,11 @@ function showCategory(categoryName, skipHistoryPush) {
         };
         Object.keys(category.songs).forEach(id => {
             const song = category.songs[id];
-            if (song.title.startsWith("甲年")) songsBySubCategory["甲年"].push({...song, id});
-            else if (song.title.startsWith("乙年")) songsBySubCategory["乙年"].push({...song, id});
-            else if (song.title.startsWith("丙年")) songsBySubCategory["丙年"].push({...song, id});
-            else songsBySubCategory["通用"].push({...song, id});
+            const songWithId = Object.assign({}, song, {id: id});
+            if (song.title.startsWith("甲年")) songsBySubCategory["甲年"].push(songWithId);
+            else if (song.title.startsWith("乙年")) songsBySubCategory["乙年"].push(songWithId);
+            else if (song.title.startsWith("丙年")) songsBySubCategory["丙年"].push(songWithId);
+            else songsBySubCategory["通用"].push(songWithId);
         });
         subCategories.forEach(subCat => {
             const subCategoryElement = document.createElement('div');
@@ -1464,14 +1469,14 @@ function showCategory(categoryName, skipHistoryPush) {
     currentState.currentCategory = categoryName;
     categoryTitle.textContent = t(categoryName, 'categories');
     songsContainer.innerHTML = '';
-    currentState.currentSongList = Object.keys(category.songs).map(id => ({
-        ...category.songs[id],
-        id,
-        category: categoryName
-    }));
+    currentState.currentSongList = Object.keys(category.songs).map(id => Object.assign(
+        {},
+        category.songs[id],
+        {id: id, category: categoryName}
+    ));
     Object.keys(category.songs).forEach(id => {
         const song = category.songs[id];
-        const songElement = makeSongLink(categoryName, {...song, id}, `
+        const songElement = makeSongLink(categoryName, Object.assign({}, song, {id: id}), `
             <div class="song-number">${id}</div>
             <div class="song-title">${song.title}</div>
         `);
@@ -1495,8 +1500,7 @@ function showCategory(categoryName, skipHistoryPush) {
         songsContainer.innerHTML = '';
         
         // 存储当前歌曲列表，用于导航
-        currentState.currentSongList = songs.map(song => ({
-            ...song,
+        currentState.currentSongList = songs.map(song => Object.assign({}, song, {
             category: categoryName
         }));
 
@@ -1530,18 +1534,17 @@ function showWeeklySongs() {
         if (!category) return null;
         const song = category.songs[item.id];
         if (!song) return null;
-        return {
-            ...song,
+        return Object.assign({}, song, {
             id: item.id,
             category: item.category
-        };
+        });
     }).filter(Boolean);
     songsData.weeklySongs.songs.forEach((song, index) => {
         const category = songsData.categories[song.category];
         if (!category) return;
         const fullSong = category.songs[song.id];
         if (!fullSong) return;
-        const songElement = makeSongLink(song.category, {...fullSong, id: song.id}, `
+        const songElement = makeSongLink(song.category, Object.assign({}, fullSong, {id: song.id}), `
             <div class="song-category">${t(song.category, 'categories')} ${song.id}</div>
             <div class="song-title">${fullSong.title}</div>
         `);
@@ -1586,7 +1589,7 @@ function versionCode(version) {
 // 实际优先版本：首选不在该曲目里时，贝司偏好回落到吉他，其余回落原谱
 function effectivePreferredVersion(song) {
     const pref = currentState.preferredVersion;
-    const avail = ['原谱', ...(song.versions || [])];
+    const avail = ['原谱'].concat(song.versions || []);
     if (avail.includes(pref)) return pref;
     if (pref === '贝司' && avail.includes('吉他')) return '吉他';
     return '原谱';
@@ -1608,11 +1611,10 @@ if (weeklyView.style.display === 'block') {
         if (!category) return null;
         const fullSong = category.songs[item.id];
         if (!fullSong) return null;
-        return {
-            ...fullSong,
+        return Object.assign({}, fullSong, {
             id: item.id,
             category: item.category
-        };
+        });
     }).filter(Boolean);
     
     // 每次从本周歌曲进入时都检查并启动预加载计时器
@@ -1633,11 +1635,11 @@ if (weeklyView.style.display === 'block') {
     } else {
         // 设置当前歌曲列表为当前分类下的歌曲
         const category = songsData.categories[categoryName];
-        currentState.currentSongList = Object.keys(category.songs).map(id => ({
-            ...category.songs[id],
-            id,
-            category: categoryName
-        }));
+        currentState.currentSongList = Object.keys(category.songs).map(id => Object.assign(
+            {},
+            category.songs[id],
+            {id: id, category: categoryName}
+        ));
     }
 } else if (searchResults.classList.contains('show')) {
     currentState.openedFrom = 'search';
@@ -1653,11 +1655,10 @@ if (weeklyView.style.display === 'block') {
             if (!category) return null;
             const fullSong = category.songs[item.id];
             if (!fullSong) return null;
-            return {
-                ...fullSong,
+            return Object.assign({}, fullSong, {
                 id: item.id,
                 category: item.category
-            };
+            });
         }).filter(Boolean);
     } else {
         // 设置当前歌曲列表为收藏的歌曲
@@ -1667,11 +1668,10 @@ if (weeklyView.style.display === 'block') {
             if (!category) return null;
             const fullSong = category.songs[item.id];
             if (!fullSong) return null;
-            return {
-                ...fullSong,
+            return Object.assign({}, fullSong, {
                 id: item.id,
                 category: item.category
-            };
+            });
         }).filter(Boolean);
     }
 }
@@ -1684,7 +1684,7 @@ if (weeklyView.style.display === 'block') {
     document.title = song.title || '复活计划乐队';
     currentState.currentPage = 1;
     currentState.totalPages = song.pages;
-    currentState.availableVersions = ['原谱', ...(song.versions || [])];
+    currentState.availableVersions = ['原谱'].concat(song.versions || []);
     
     // 根据偏好设置当前版本（无贝司版时贝司偏好优先看吉他版）
     currentState.currentVersion = effectivePreferredVersion(song);
@@ -2268,12 +2268,26 @@ function setupEventListeners() {
             clipboardText = clipboardText.trim();
 
             if (clipboardText) {
-                navigator.clipboard.writeText(clipboardText).then(() => {
-                    showToast('歌曲列表已复制到剪贴板');
-                }).catch(err => {
-                    console.error('无法复制到剪贴板:', err);
-                    showToast('复制失败');
-                });
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(clipboardText).then(() => {
+                        showToast('歌曲列表已复制到剪贴板');
+                    }).catch(err => {
+                        console.error('无法复制到剪贴板:', err);
+                        showToast('复制失败');
+                    });
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = clipboardText;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.top = '-1000px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    let copied = false;
+                    try { copied = document.execCommand('copy'); } catch (e) {}
+                    document.body.removeChild(ta);
+                    showToast(copied ? '歌曲列表已复制到剪贴板' : '复制失败');
+                }
             }
         } catch (error) {
             console.error('生成歌曲列表时出错:', error);
@@ -2598,11 +2612,10 @@ function performSearch() {
         const category = songsData.categories[categoryName];
         Object.keys(category.songs).forEach(id => {
             const song = category.songs[id];
-            allSongs.push({
+            allSongs.push(Object.assign({
                 category: categoryName,
-                id,
-                ...song
-            });
+                id: id
+            }, song));
         });
     });
     // 过滤匹配的歌曲
@@ -2651,9 +2664,10 @@ function performSearch() {
 // 防抖函数
 function debounce(func, wait) {
     let timeout;
-    return function(...args) {
+    return function() {
+        const args = arguments, ctx = this;
         clearTimeout(timeout);
-        timeout = setTimeout(() => func.apply(this, args), wait);
+        timeout = setTimeout(() => func.apply(ctx, args), wait);
     };
 }
 
@@ -2679,7 +2693,7 @@ function renderRecentlyViewed() {
             if (!song) return;
             currentState.openedFrom = 'history';
             releaseHistoryPanelState();
-            showSong(item.category, {...song, id: item.id});
+            showSong(item.category, Object.assign({}, song, {id: item.id}));
             historyPanel.classList.remove('show');
         });
         recentlyViewedList.appendChild(songElement);
@@ -2710,7 +2724,7 @@ function renderFavorites() {
             if (!song) return;
             currentState.openedFrom = 'history';
             releaseHistoryPanelState();
-            showSong(item.category, {...song, id: item.id});
+            showSong(item.category, Object.assign({}, song, {id: item.id}));
             historyPanel.classList.remove('show');
         });
         const unfavoriteButton = document.createElement('button');
@@ -2726,7 +2740,7 @@ function renderFavorites() {
             if (!category) return;
             const song = category.songs[item.id];
             if (!song) return;
-            storageManager.toggleFavorite({...song, id: item.id}, item.category);
+            storageManager.toggleFavorite(Object.assign({}, song, {id: item.id}), item.category);
             renderFavorites();
             if (currentState.currentSong && 
                 currentState.currentSong.id === item.id && 
