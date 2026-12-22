@@ -554,7 +554,7 @@ body.scheme-s12.christmas-theme .christmas-decoration {
 @media (max-width: 1200px) {
     body.scheme-s12.christmas-theme .christmas-decoration {
         display: block !important;
-        font-size: 1.15rem !important;
+        font-size: 2rem !important;
         opacity: 0.82;
         z-index: 90;
     }
@@ -576,7 +576,7 @@ body.scheme-s12.christmas-theme .christmas-decoration {
     }
 }
 @media (max-width: 380px) {
-    body.scheme-s12.christmas-theme .christmas-decoration { font-size: 1rem !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration { font-size: 1.25rem !important; }
     body.scheme-s12.christmas-theme .christmas-decoration.deco-top-left {
         top: 74px !important;
         left: 6px !important;
@@ -608,7 +608,7 @@ body.scheme-s12.christmas-theme .christmas-decoration {
 @media (max-width: 1200px) {
     body.christmas-theme:not(.scheme-theme) .christmas-decoration {
         display: block !important;
-        font-size: 1.15rem !important;
+        font-size: 2rem !important;
         opacity: 0.82;
         z-index: 90;
     }
@@ -631,7 +631,7 @@ body.scheme-s12.christmas-theme .christmas-decoration {
 }
 @media (max-width: 380px) {
     /* 旧版标题在 320 会占满整行，emoji 需缩到贴边才不压字 */
-    body.christmas-theme:not(.scheme-theme) .christmas-decoration { font-size: 0.8rem !important; }
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration { font-size: 1.1rem !important; }
     body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-left {
         top: 70px !important;
         left: 2px !important;
