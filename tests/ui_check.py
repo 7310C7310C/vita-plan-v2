@@ -308,6 +308,14 @@ def theme_checks(browser) -> None:
         fail("christmas: snowflake container missing")
     if page.locator(".christmas-decoration").count() < 4:
         fail("christmas: decorations missing")
+    deer = page.evaluate("""() => {
+        const el = document.querySelector('.christmas-decoration.deco-top-right svg');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {w: r.width, h: r.height, shapes: el.querySelectorAll('path,ellipse,circle').length};
+    }""")
+    if not deer or deer["w"] < 10 or deer["h"] < 10 or deer["shapes"] < 8:
+        fail(f"christmas: top-right reindeer must be inline SVG (font-independent): {deer}")
     if page.locator(".main-title .christmas-tree-left").count() != 1:
         fail("christmas: title trees missing")
     page.evaluate("() => initTheme()")

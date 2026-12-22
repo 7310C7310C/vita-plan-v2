@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261222201500';
+const jsonVersion = '20261222202000';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
@@ -880,12 +880,35 @@ function initTheme() {
     applySiteTheme(theme);
 }
 
+// 右上角驯鹿用 inline SVG：旧 Windows（Win10 1511 的 Segoe UI Emoji）没有 🦌（Unicode 9），
+// 会显示空白；SVG 不依赖系统 emoji 字体，EdgeHTML 13 与最新 Chrome 都能画出来。
+const CHRISTMAS_DEER_SVG =
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<g fill="none" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M22 25 C18 20 14 16 15 8"></path>' +
+    '<path d="M19 19 C15 17 11 16 8 13"></path>' +
+    '<path d="M16 11 C19 11 21 9 22 6"></path>' +
+    '<path d="M42 25 C46 20 50 16 49 8"></path>' +
+    '<path d="M45 19 C49 17 53 16 56 13"></path>' +
+    '<path d="M48 11 C45 11 43 9 42 6"></path>' +
+    '</g>' +
+    '<ellipse cx="14" cy="30" rx="6" ry="3.2" fill="#a86a33" transform="rotate(-25 14 30)"></ellipse>' +
+    '<ellipse cx="50" cy="30" rx="6" ry="3.2" fill="#a86a33" transform="rotate(25 50 30)"></ellipse>' +
+    '<ellipse cx="32" cy="35" rx="16" ry="14" fill="#b9793f"></ellipse>' +
+    '<ellipse cx="32" cy="43" rx="10" ry="7" fill="#e8c39e"></ellipse>' +
+    '<circle cx="25" cy="33" r="2.2" fill="#2b1d12"></circle>' +
+    '<circle cx="39" cy="33" r="2.2" fill="#2b1d12"></circle>' +
+    '<circle cx="25.6" cy="32.4" r="0.8" fill="#ffffff"></circle>' +
+    '<circle cx="39.6" cy="32.4" r="0.8" fill="#ffffff"></circle>' +
+    '<circle cx="32" cy="41" r="3.2" fill="#c8322e"></circle>' +
+    '</svg>';
+
 // 添加圣诞装饰
 function addChristmasDecorations() {
     // 添加圣诞装饰元素
     const decorations = [
         { emoji: '🎅', position: 'top-left' },
-        { emoji: '🦌', position: 'top-right' },
+        { svg: CHRISTMAS_DEER_SVG, position: 'top-right' },
         { emoji: '🎁', position: 'bottom-left' },
         { emoji: '⛄', position: 'bottom-right' }
     ];
@@ -893,7 +916,8 @@ function addChristmasDecorations() {
     decorations.forEach((decoration, index) => {
         const decorElement = document.createElement('div');
         decorElement.className = 'christmas-decoration deco-' + decoration.position;
-        decorElement.textContent = decoration.emoji;
+        if (decoration.svg) decorElement.innerHTML = decoration.svg;
+        else decorElement.textContent = decoration.emoji;
         decorElement.style.cssText = `
             position: fixed;
             font-size: 2rem;

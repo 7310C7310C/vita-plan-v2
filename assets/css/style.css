@@ -412,6 +412,14 @@ body.christmas-theme:not(.scheme-theme) #version-modal button:hover {
     transform: translateY(-2px) !important;
 }
 
+/* 右上角驯鹿 inline SVG（不依赖系统 emoji 字体） */
+.christmas-decoration svg {
+    display: block;
+    width: 1em;
+    height: 1em;
+    pointer-events: none;
+}
+
 /* 圣诞装饰浮动动画 */
 @keyframes float {
     0%, 100% {
