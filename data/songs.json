@@ -985,7 +985,7 @@
     }
   },
   "weeklySongs": {
-    "updateDate": "2026/12/25",
+    "updateDate": "2026/12/27",
     "songs": [
       {
         "category": "圣诞",
@@ -1005,7 +1005,7 @@
       },
       {
         "category": "奉献咏",
-        "id": "001"
+        "id": "006"
       },
       {
         "category": "天主经",
@@ -1014,6 +1014,10 @@
       {
         "category": "圣诞",
         "id": "006"
+      },
+      {
+        "category": "领主咏",
+        "id": "015"
       },
       {
         "category": "圣诞",
