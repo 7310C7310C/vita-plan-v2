@@ -1,0 +1,155 @@
+/* ==========================================================================
+   High-resolution / large-viewport scaling
+   Loaded after style.css / theme-s12.css on index.html and 404.html.
+   Root font-size steps up on high-resolution (large CSS px) screens; rem
+   layouts below scale cards, inputs, fixed round controls, panels and the
+   viewer together. No CSS custom properties, so EdgeHTML 13 can parse it.
+   ========================================================================== */
+@media (min-width: 2000px) {
+    html { font-size: 20px; }
+}
+@media (min-width: 2400px) {
+    html { font-size: 24px; }
+}
+@media (min-width: 3000px) {
+    html { font-size: 28px; }
+}
+@media (min-width: 3600px) {
+    html { font-size: 32px; }
+}
+@media (min-width: 4800px) {
+    html { font-size: 40px; }
+}
+
+@media (min-width: 2000px) {
+    /* ---------- main layout ---------- */
+    .container { max-width: 62.5rem; padding: 1.25rem; }
+    body.scheme-s12 .container { max-width: 55rem; padding: 2rem 1.5rem 6.25rem; }
+    .main-title { margin: 1.875rem 0 1.25rem; letter-spacing: .125rem; }
+    body.scheme-s12 .main-title { margin: 1.5rem 0 1.25rem; }
+
+    /* ---------- search / version ---------- */
+    .search-container { margin: .9375rem 0; }
+    .search-box { max-width: 31.25rem; }
+    body.scheme-s12 .search-box { max-width: 32.5rem; }
+    .search-input { padding: .625rem .9375rem; padding-right: 4.375rem; border-radius: 1.25rem; }
+    body.scheme-s12 .search-input { height: 3.125rem; padding: 0 3rem 0 1.375rem; }
+    .search-icon { right: .9375rem; }
+    .search-icon svg { width: 1rem; height: 1rem; }
+    .clear-search { right: 2.8125rem; width: 1.5rem; height: 1.5rem; }
+    .version-preference { margin: 1.875rem 0; padding: .5rem 1.125rem; gap: .5rem; }
+    body.scheme-s12 .version-preference { margin: 1rem 0 1.5rem; padding: 0; }
+    .version-preference span { margin-right: .5rem; }
+    .version-select { padding: .375rem 1rem; border-radius: .75rem; }
+    body.scheme-s12 .version-select { border-radius: 999px; }
+
+    /* ---------- weekly / category cards ---------- */
+    body.scheme-s12 #weeklyButton.category-card { margin: 0 0 1rem; padding: 1.875rem 2.125rem; border-radius: 2rem; }
+    #weeklyButton .update-date { margin-top: .3125rem; }
+    .categories-list { padding: .625rem; }
+    body.scheme-s12 .categories-list { padding: 0; gap: .625rem; }
+    .category-card { padding: 1.5625rem; margin-bottom: .9375rem; padding-bottom: .9375rem; }
+    body.scheme-s12 .categories-list .category-card,
+    body.scheme-s12 #songsContainer .category-card { padding: 1.125rem 1.625rem; }
+    .category-card h2 { margin-bottom: .625rem; }
+    .songs-list { padding: 0 1.25rem; }
+    body.scheme-s12 #category-view .songs-list,
+    body.scheme-s12 #weekly-view .songs-list,
+    body.scheme-s12 #searchResultsList { gap: .5rem; padding: 0; }
+    .song-item { padding: .9375rem 1.25rem; margin-bottom: .75rem; padding-bottom: .75rem; }
+    body.scheme-s12 .song-item { padding: .875rem 1.375rem; margin: 0; }
+    .song-number { margin-right: .9375rem; min-width: 2.1875rem; }
+    .song-category { padding: .1875rem .5rem; border-radius: .25rem; margin-right: .9375rem; }
+    .back-button { padding: .625rem 1.25rem; margin-bottom: 1.875rem; }
+    #categoryTitle, #weeklyTitle { margin-bottom: 1.875rem; }
+    body.scheme-s12 #categoryTitle, body.scheme-s12 #weeklyTitle { margin-bottom: 1.875rem; }
+    .update-date { margin-bottom: 1.25rem; }
+    .search-results { margin-top: 1.25rem; }
+    body.scheme-s12 .categories-list > * + * { margin-top: .625rem !important; }
+    body.scheme-s12 #category-view .songs-list > * + *,
+    body.scheme-s12 #weekly-view .songs-list > * + *,
+    body.scheme-s12 #searchResultsList > * + *,
+    body.scheme-s12 .history-panel-container .songs-list > * + * { margin-top: .5rem; }
+
+    /* ---------- fixed round buttons / toast ---------- */
+    .language-button, .history-button { width: 2.8125rem; height: 2.8125rem; }
+    .language-button { top: 1.25rem; left: 1.25rem; }
+    .history-button { top: 1.25rem; right: 1.25rem; }
+    .history-button svg { width: 1.5rem; height: 1.5rem; }
+    .favorite-button { width: 2.5rem; height: 2.5rem; top: 1.25rem; left: 1.25rem; }
+    .favorite-button svg { width: 1.25rem; height: 1.25rem; }
+    .toast-container { top: 1.875rem; }
+    .toast-message { padding: .75rem 1.75rem; border-radius: 1.5rem; margin-top: .625rem; }
+
+    /* ---------- history / favorites drawer ---------- */
+    .history-panel-container { width: 20rem; }
+    .history-panel-header { padding: 1.25rem; }
+    .history-panel-close { width: 2.8125rem; height: 2.8125rem; }
+    .history-panel-content { padding: 0 .9375rem 1.25rem; }
+    .history-tab-container { margin: 0 -.9375rem .9375rem; }
+    .history-tab { padding: .625rem; }
+    body.scheme-s12 .history-panel-container .song-item { padding: .75rem .875rem; }
+    .section-title, .section-header { margin: 1.5625rem 0 .9375rem; }
+    .empty-list-message { padding: .9375rem; }
+    .favorite-item .song-category { margin-right: .9375rem; }
+    .unfavorite-button { padding: .3125rem; margin-left: .625rem; }
+    .unfavorite-button svg { width: 1rem; height: 1rem; }
+    .clear-button { padding: .3125rem .625rem; }
+
+    /* ---------- version modal ---------- */
+    .version-modal-card { min-width: 16.25rem; max-width: calc(100vw - 2.5rem); padding: 2rem 1.75rem 1.5rem; border-radius: 1rem; }
+    body.scheme-s12 .version-modal-card { width: 21.25rem; min-width: 0; max-width: calc(100vw - 2.5rem); padding: 1.875rem 1.75rem 1.75rem; border-radius: 2rem; }
+    .version-modal-title { margin: 0 0 1.125rem; }
+    body.scheme-s12 #modalVersionTitle { margin: 0 0 1.375rem; }
+    #modalVersionBtnList { gap: .875rem; margin-bottom: .625rem; }
+    .modal-version-btn { margin: .625rem 0 !important; padding: .75rem 0; border-radius: .5rem; }
+    .modal-version-btn + .modal-version-btn { margin-top: .875rem !important; }
+    .modal-version-btn.primary-version-btn { padding: 1.25rem 0; border-radius: .75rem; }
+    body.scheme-s12 .modal-version-btn { margin: 0 !important; padding: .8125rem 0; border-radius: 999px; }
+    body.scheme-s12 .modal-version-btn.primary-version-btn { padding: 1.125rem 0; border-radius: 999px; }
+    body.scheme-s12 #modalVersionBtnList > .modal-version-btn + .modal-version-btn { margin-top: .875rem !important; }
+
+    /* ---------- viewer chrome (image + JSON iframe) ---------- */
+    .sheet-container { max-width: 50rem; }
+    .close-button { top: 1.25rem; right: 1.25rem; width: 2.5rem; height: 2.5rem; }
+    .viewer-breadcrumb { top: 1.25rem; left: 4.375rem; height: 2.5rem; padding: 0 .875rem; border-radius: 1.25rem; max-width: calc(100vw - 10rem); }
+    .viewer-topbar { top: 1.25rem; left: 4.375rem; right: 4.375rem; height: 2.5rem; gap: .5rem; }
+    .viewer-topbar .viewer-breadcrumb { height: 2.5rem; }
+    .v2-head-actions { gap: .5rem; }
+    .v2-head-btn { height: 2.5rem; padding: 0 .875rem; border-radius: 1.25rem; }
+    .v2-quick-pause { width: 2.5rem; }
+    .v2-quick-pause svg { width: 1rem; height: 1rem; }
+    .v2-menu { top: calc(100% + .5rem); width: 20.625rem; max-height: calc(100vh - 6rem); border-radius: .875rem; padding: 2.125rem .875rem .875rem; }
+    .v2-menu-x { top: .5rem; right: .5rem; width: 1.625rem; height: 1.625rem; border-radius: .5rem; }
+    .v2-menu .v2-row { margin: .4375rem 0; }
+    .v2-menu .v2-row.no-label { gap: .375rem; }
+    .v2-menu .v2-row label { flex: 0 0 3.25rem; padding-right: .625rem; }
+    .v2-menu .v2-ctl { gap: .375rem; }
+    .v2-menu .v2-btn { height: 1.875rem; padding: 0 .625rem; border-radius: .5rem; }
+    .v2-menu .v2-chip { height: 1.75rem; min-width: 1.875rem; padding: 0 .5rem; border-radius: .5rem; }
+    .v2-menu .v2-val { min-width: 2.5rem; }
+    .v2-menu .v2-sep { margin: .5625rem 0; }
+    .v2-menu .v2-select { height: 1.875rem; border-radius: .5rem; padding: 0 .375rem; }
+    .v2-bar-btn { height: 1.625rem; padding: 0 .625rem; border-radius: .8125rem; }
+    .v2-annot-tools { bottom: 4rem; gap: .375rem; padding: .375rem .5rem; border-radius: .75rem; }
+    .v2-annot-tools .v2-bar-btn { height: 1.625rem; }
+    .v2-annot-tools .v2-annot-icon { width: 1.875rem; }
+    .v2-annot-tools .v2-annot-icon svg { width: 1rem; height: 1rem; }
+    .page-controls-container { bottom: 1.25rem; border-radius: 1.25rem; padding: 0 .25rem; height: 2rem; }
+    .page-controls-container .doodle-btn { font-size: .9rem; height: 1.75rem; padding: 0 .75rem; }
+    .song-nav { padding: .5rem .75rem; border-radius: 1rem; min-width: 3.75rem; height: 1.75rem; }
+    .song-nav-text { margin: 0 .1875rem; }
+    .version-toggle-button { padding: .3125rem .625rem; height: 2rem; }
+    .version-toggle-button .arrow { margin-left: .3125rem; }
+    .page-indicator-container { padding: 0 .625rem; height: 2rem; }
+    .page-nav { padding: 0 .5rem; }
+    .page-indicator { padding: 0 .625rem; }
+    .version-buttons { bottom: 2.5rem; gap: .3125rem; padding: .625rem; max-height: 12.5rem; min-width: 6.25rem; border-radius: .5rem; }
+    .version-button { padding: .3125rem .625rem; border-radius: .25rem; }
+    #fitModeBtn { width: 2rem; height: 2rem; }
+    .doodle-btn svg { width: 1.25rem; height: 1.25rem; }
+    #fitModeBtn svg { width: 1.375rem; height: 1.375rem; }
+    #v2AnnotBarBtn, #doodleEnterBtn, #doodleExitBtn { margin-left: .625rem; }
+    #doodleClearBtn, #doodleEraserBtn, #doodleUndoBtn, #doodleRedoBtn { margin-left: .3125rem; }
+    .loading-spinner { width: 2.5rem; height: 2.5rem; border-width: .25rem; margin-bottom: .625rem; }
+}

@@ -413,3 +413,21 @@
   .chord-block .cd-note{font-size:10px;color:#cfc3b2;margin-top:2px}
   .chord-block svg{display:block}
   .chord-loading,.chord-empty{font-size:12px;color:#cfc3b2;padding:8px 4px}
+
+/* ==========================================================================
+   High-resolution / large-viewport scaling for the embedded score frame
+   (matches assets/css/highres.css breakpoints on the parent page).
+   ========================================================================== */
+@media (min-width: 2000px) { html { font-size: 20px; } }
+@media (min-width: 2400px) { html { font-size: 24px; } }
+@media (min-width: 3000px) { html { font-size: 28px; } }
+@media (min-width: 3600px) { html { font-size: 32px; } }
+@media (min-width: 4800px) { html { font-size: 40px; } }
+@media (min-width: 2000px) {
+  body.embed .wrap { max-width: 70rem; margin: 0 auto; padding: 4rem 1rem 5.75rem; }
+  body.embed .score-wrap .bars,
+  body.embed .bars { justify-content: center; }
+  header h1 { font-size: 1.75rem; }
+  header .meta-original { font-size: .75rem; }
+  header .meta-credit { font-size: .6875rem; }
+}

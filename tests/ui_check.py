@@ -1272,6 +1272,125 @@ def legacy_edge_checks(browser) -> None:
         ctx.close()
 
 
+def highres_checks(browser) -> None:
+    """高分辨率（大 CSS 视口）：根字号/卡片/输入/圆形按钮/面板与播放器同步放大，且不溢出。"""
+    cases = (
+        (1920, 1080, 16, "880px"),
+        (2048, 1152, 20, "1100px"),
+        (2560, 1440, 24, "1320px"),
+        (3840, 2160, 32, "1760px"),
+    )
+    for width, height, root_fs, max_width in cases:
+        ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
+        page = ctx.new_page()
+        errs: list[str] = []
+        page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+        try:
+            page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+            wait_app(page)
+            dismiss_version_modal(page)
+            info = page.evaluate("""() => {
+                const r = (el) => { const b = el.getBoundingClientRect(); return {x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, b: b.bottom}; };
+                const title = document.querySelector('.main-title');
+                const range = document.createRange(); range.selectNodeContents(title);
+                const tr = range.getBoundingClientRect();
+                const btns = [...document.querySelectorAll('.language-button, .history-button')].map(r);
+                const overlap = btns.some((b) => !(tr.right <= b.x || tr.left >= b.r || tr.bottom <= b.y || tr.top >= b.b));
+                const card = document.querySelector('#categoriesContainer .category-card:not(#weeklyButton)');
+                return {
+                    rootFs: parseFloat(getComputedStyle(document.documentElement).fontSize),
+                    containerMax: getComputedStyle(document.querySelector('#main-view')).maxWidth,
+                    containerW: r(document.querySelector('#main-view')).w,
+                    cardH: r(card).h,
+                    searchH: r(document.querySelector('.search-input')).h,
+                    langW: r(document.querySelector('.language-button')).w,
+                    titleFs: parseFloat(getComputedStyle(title).fontSize),
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    overlap: overlap,
+                    highresLoaded: [...document.styleSheets].some(s => (s.href || '').includes('highres.css')),
+                };
+            }""")
+            scale = root_fs / 16.0
+            if not info["highresLoaded"]:
+                fail(f"highres {width}: highres.css not loaded")
+            if abs(info["rootFs"] - root_fs) > 0.1:
+                fail(f"highres {width}: root font-size {info['rootFs']} != {root_fs}")
+            if info["containerMax"] != max_width or abs(info["containerW"] - float(max_width[:-2])) > 1:
+                fail(f"highres {width}: container {info['containerMax']} / {info['containerW']} != {max_width}")
+            if info["cardH"] < 62 * scale - 4:
+                fail(f"highres {width}: category card too small: {info['cardH']} (want >= {62 * scale - 4:.1f})")
+            if abs(info["searchH"] - 50 * scale) > 2:
+                fail(f"highres {width}: search height {info['searchH']} != {50 * scale:.1f}")
+            if abs(info["langW"] - 45 * scale) > 2:
+                fail(f"highres {width}: fixed round button {info['langW']} != {45 * scale:.2f}")
+            if abs(info["titleFs"] - 2.35 * root_fs) > 0.2:
+                fail(f"highres {width}: title font-size {info['titleFs']} != {2.35 * root_fs:.1f}")
+            if info["overflow"] != 0 or info["overlap"]:
+                fail(f"highres {width}: overflow={info['overflow']} title overlaps fixed buttons={info['overlap']}")
+            if errs:
+                fail(f"highres {width}: page errors: {' | '.join(errs[:3])}")
+        finally:
+            ctx.close()
+
+    # 2560：历史面板/版本弹窗/查看器（含 iframe 谱面）跟随放大
+    ctx = browser.new_context(viewport={"width": 2560, "height": 1440}, service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    try:
+        page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        page.evaluate("document.getElementById('version-modal').style.display = 'flex'")
+        modal = page.evaluate("""() => {
+            const c = document.querySelector('.version-modal-card').getBoundingClientRect();
+            return {w: c.width, h: c.height, inside: c.left >= -1 && c.right <= innerWidth + 1 && c.top >= -1 && c.bottom <= innerHeight + 1};
+        }""")
+        if not (480 <= modal["w"] <= 540 and modal["h"] > 500 and modal["inside"]):
+            fail(f"highres 2560: version modal should scale and fit: {modal}")
+        page.evaluate("document.getElementById('version-modal').style.display = 'none'")
+        page.evaluate("document.getElementById('historyButton').click()")
+        page.wait_for_timeout(400)
+        panel = page.evaluate("""() => {
+            const p = document.getElementById('historyPanel').getBoundingClientRect();
+            return {x: p.x, w: p.width, h: p.height, bottom: p.bottom};
+        }""")
+        if not (460 <= panel["w"] <= 500 and abs(panel["h"] - 1440) <= 1 and abs(panel["bottom"] - 1440) <= 1):
+            fail(f"highres 2560: history panel should scale without exceeding viewport: {panel}")
+        if errs:
+            fail(f"highres 2560 main page errors: {' | '.join(errs[:3])}")
+    finally:
+        ctx.close()
+
+    ctx, page, frame, errs = open_score(browser, "cl/001", width=2560)
+    try:
+        viewer = page.evaluate("""() => {
+            const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return {w: b.width, h: b.height}; };
+            const f = document.getElementById('v2Frame');
+            const w = f.contentWindow, d = w.document;
+            const one = (s) => { const e = d.querySelector(s); return e ? parseFloat(w.getComputedStyle(e).fontSize) : 0; };
+            const score = d.querySelector('.score');
+            const sb = score ? score.getBoundingClientRect() : null;
+            return {
+                topbar: r('.viewer-topbar'), close: r('#close-viewer'), controls: r('.page-controls-container'),
+                playerRoot: parseFloat(w.getComputedStyle(d.documentElement).fontSize),
+                scoreFs: one('.score'), h1Fs: one('header h1'),
+                scoreW: sb ? sb.width : 0, frameW: w.innerWidth,
+                overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            };
+        }""")
+        if viewer["topbar"]["h"] != 60 or viewer["close"]["w"] != 60 or viewer["controls"]["h"] != 48:
+            fail(f"highres 2560 viewer chrome sizes wrong: {viewer}")
+        if abs(viewer["playerRoot"] - 24) > 0.1 or viewer["scoreFs"] < 26 or viewer["h1Fs"] < 40:
+            fail(f"highres 2560 player typography not scaled: {viewer}")
+        if viewer["scoreW"] < viewer["frameW"] * 0.5 or viewer["overflow"] != 0:
+            fail(f"highres 2560 player score layout/overflow: {viewer}")
+        if errs:
+            fail(f"highres 2560 viewer errors: {' | '.join(errs[:3])}")
+    finally:
+        ctx.close()
+
+
 def polish_checks(browser) -> None:
     """圆钮无缝隙 / 中En 字号固定 / 轻触振动 / 查看器开关与切歌过渡。"""
     # --- 圆钮：历史图标单圈、无 border、纸边为 inset 阴影；中/En 用 SVG 固定字号 ---
@@ -3042,6 +3161,7 @@ def main() -> int:
 
         # 杂志主题：切换、双列/单列布局、查看器控件、与圣诞/默认主题互斥
         legacy_edge_checks(browser)
+        highres_checks(browser)
         theme_checks(browser)
         scheme_checks(browser)
         s12_surface_checks(browser)
