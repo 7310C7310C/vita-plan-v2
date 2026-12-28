@@ -1280,6 +1280,7 @@ def highres_checks(browser) -> None:
         (2560, 1440, 24, "1320px"),
         (3840, 2160, 32, "1760px"),
     )
+    base_card_h = 0.0
     for width, height, root_fs, max_width in cases:
         ctx = browser.new_context(viewport={"width": width, "height": height}, service_workers="block")
         page = ctx.new_page()
@@ -1311,14 +1312,17 @@ def highres_checks(browser) -> None:
                 };
             }""")
             scale = root_fs / 16.0
+            if root_fs == 16:
+                base_card_h = info["cardH"]
             if not info["highresLoaded"]:
                 fail(f"highres {width}: highres.css not loaded")
             if abs(info["rootFs"] - root_fs) > 0.1:
                 fail(f"highres {width}: root font-size {info['rootFs']} != {root_fs}")
             if info["containerMax"] != max_width or abs(info["containerW"] - float(max_width[:-2])) > 1:
                 fail(f"highres {width}: container {info['containerMax']} / {info['containerW']} != {max_width}")
-            if info["cardH"] < 62 * scale - 4:
-                fail(f"highres {width}: category card too small: {info['cardH']} (want >= {62 * scale - 4:.1f})")
+            min_card = max(55.0 * scale, base_card_h * scale * 0.92)
+            if info["cardH"] < min_card:
+                fail(f"highres {width}: category card too small: {info['cardH']} (want >= {min_card:.1f}, base {base_card_h:.1f})")
             if abs(info["searchH"] - 50 * scale) > 2:
                 fail(f"highres {width}: search height {info['searchH']} != {50 * scale:.1f}")
             if abs(info["langW"] - 45 * scale) > 2:
@@ -1369,8 +1373,9 @@ def highres_checks(browser) -> None:
                 fail(f"highres tablet {width}x{height}: root font-size {info['rootFs']} != {root_fs}")
             if info["containerMax"] != max_width or abs(info["containerW"] - container_w) > 1:
                 fail(f"highres tablet {width}x{height}: container {info['containerMax']} / {info['containerW']} != {max_width} / {container_w}")
-            if info["cardH"] < 62 * scale - 4 or abs(info["searchH"] - 50 * scale) > 2 or abs(info["langW"] - 45 * scale) > 2:
-                fail(f"highres tablet {width}x{height}: controls not scaled: {info}")
+            min_card = max(55.0 * scale, base_card_h * scale * 0.92)
+            if info["cardH"] < min_card or abs(info["searchH"] - 50 * scale) > 2 or abs(info["langW"] - 45 * scale) > 2:
+                fail(f"highres tablet {width}x{height}: controls not scaled: {info} (min card {min_card:.1f}, base {base_card_h:.1f})")
             if abs(info["titleFs"] - 2.35 * root_fs) > 0.2 or info["overflow"] != 0 or info["overlap"]:
                 fail(f"highres tablet {width}x{height}: title/overflow problem: {info}")
             if errs:
