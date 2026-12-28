@@ -1332,6 +1332,52 @@ def highres_checks(browser) -> None:
         finally:
             ctx.close()
 
+    # 高解析度平板（如 HarmonyOS MatePad 2000x1200 / DPR 1.25）：
+    # 肖像靠 min-height、横向靠 1.15–1.65dppx 命中同一套放大规则
+    for width, height, root_fs, max_width, container_w in (
+            (960, 1600, 24, "1320px", 960),
+            (800, 1333, 20, "1100px", 800),
+            (1600, 960, 24, "1320px", 1320)):
+        ctx = browser.new_context(viewport={"width": width, "height": height},
+                                  device_scale_factor=1.25, service_workers="block")
+        page = ctx.new_page()
+        errs = []
+        page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+        try:
+            page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+            wait_app(page)
+            dismiss_version_modal(page)
+            info = page.evaluate("""() => {
+                const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return {x: b.x, w: b.width, h: b.height}; };
+                const title = document.querySelector('.main-title');
+                const range = document.createRange(); range.selectNodeContents(title);
+                const tr = range.getBoundingClientRect();
+                const btns = [...document.querySelectorAll('.language-button, .history-button')].map(e => e.getBoundingClientRect());
+                const overlap = btns.some((b) => !(tr.right <= b.left || tr.left >= b.right || tr.bottom <= b.top || tr.top >= b.bottom));
+                const card = document.querySelector('#categoriesContainer .category-card:not(#weeklyButton)');
+                return {
+                    rootFs: parseFloat(getComputedStyle(document.documentElement).fontSize),
+                    containerMax: getComputedStyle(document.querySelector('#main-view')).maxWidth,
+                    containerW: r('#main-view').w, cardH: card.getBoundingClientRect().height,
+                    searchH: r('.search-input').h, langW: r('.language-button').w,
+                    titleFs: parseFloat(getComputedStyle(title).fontSize),
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, overlap: overlap,
+                };
+            }""")
+            scale = root_fs / 16.0
+            if abs(info["rootFs"] - root_fs) > 0.1:
+                fail(f"highres tablet {width}x{height}: root font-size {info['rootFs']} != {root_fs}")
+            if info["containerMax"] != max_width or abs(info["containerW"] - container_w) > 1:
+                fail(f"highres tablet {width}x{height}: container {info['containerMax']} / {info['containerW']} != {max_width} / {container_w}")
+            if info["cardH"] < 62 * scale - 4 or abs(info["searchH"] - 50 * scale) > 2 or abs(info["langW"] - 45 * scale) > 2:
+                fail(f"highres tablet {width}x{height}: controls not scaled: {info}")
+            if abs(info["titleFs"] - 2.35 * root_fs) > 0.2 or info["overflow"] != 0 or info["overlap"]:
+                fail(f"highres tablet {width}x{height}: title/overflow problem: {info}")
+            if errs:
+                fail(f"highres tablet {width}x{height} errors: {' | '.join(errs[:3])}")
+        finally:
+            ctx.close()
+
     # 2560：历史面板/版本弹窗/查看器（含 iframe 谱面）跟随放大
     ctx = browser.new_context(viewport={"width": 2560, "height": 1440}, service_workers="block")
     page = ctx.new_page()
@@ -1389,6 +1435,69 @@ def highres_checks(browser) -> None:
             fail(f"highres 2560 viewer errors: {' | '.join(errs[:3])}")
     finally:
         ctx.close()
+
+    # 肖像高解析平板：iframe 譜面同樣跟隨放大並保持在容器內
+    ctx = browser.new_context(viewport={"width": 960, "height": 1600},
+                              device_scale_factor=1.25, service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+    try:
+        page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+        page.wait_for_function("() => window.VP2UI && VP2UI.state && VP2UI.state.ready", timeout=30000)
+        pv = page.evaluate("""() => {
+            const f = document.getElementById('v2Frame');
+            const w = f.contentWindow, d = w.document;
+            const sc = d.querySelector('.score'), h1 = d.querySelector('header h1');
+            return {playerRoot: parseFloat(w.getComputedStyle(d.documentElement).fontSize),
+                    scoreFs: sc ? parseFloat(w.getComputedStyle(sc).fontSize) : 0,
+                    h1Fs: h1 ? parseFloat(w.getComputedStyle(h1).fontSize) : 0,
+                    scoreW: sc ? sc.getBoundingClientRect().width : 0, frameW: w.innerWidth,
+                    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+        }""")
+        if abs(pv["playerRoot"] - 24) > 0.1 or pv["scoreFs"] < 26 or pv["h1Fs"] < 40:
+            fail(f"highres portrait player typography not scaled: {pv}")
+        if pv["scoreW"] < pv["frameW"] * 0.5 or pv["overflow"] != 0:
+            fail(f"highres portrait player layout/overflow: {pv}")
+        if errs:
+            fail(f"highres portrait viewer errors: {' | '.join(errs[:3])}")
+    finally:
+        ctx.close()
+
+    # christmas / classic：放大的四角裝飾不可壓住放大後的固定圓鈕與標題
+    for width, height, dpr in ((2560, 1440, 1), (3840, 2160, 1), (960, 1600, 1.25), (1600, 960, 1.25)):
+        for q, label in (("?theme=1", "new"), ("?theme=2", "classic")):
+            ctx = browser.new_context(viewport={"width": width, "height": height},
+                                      device_scale_factor=dpr, service_workers="block")
+            page = ctx.new_page()
+            errs = []
+            page.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
+            try:
+                page.goto(BASE + q, wait_until="load", timeout=60000)
+                wait_app(page)
+                dismiss_version_modal(page)
+                info = page.evaluate("""() => {
+                    const rc = (el) => { const b = el.getBoundingClientRect(); return {x: b.x, y: b.y, r: b.right, b: b.bottom}; };
+                    const hit = (a, b) => !(a.r <= b.x || b.x <= a.x || a.b <= b.y || b.y <= a.y) && !(a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y);
+                    const decos = [...document.querySelectorAll('.christmas-decoration')];
+                    const dr = decos.map((d) => rc(d));
+                    const btns = [...document.querySelectorAll('.language-button, .history-button')].map(rc);
+                    const title = document.querySelector('.main-title');
+                    const range = document.createRange(); range.selectNodeContents(title);
+                    const tr = rc({ getBoundingClientRect: () => range.getBoundingClientRect() });
+                    const overlapBtn = dr.some((d) => btns.some((b) => hit(d, b)));
+                    const overlapTitle = dr.some((d) => hit(d, tr));
+                    const inside = dr.every((d) => d.x >= -1 && d.y >= -1 && d.r <= innerWidth + 1 && d.b <= innerHeight + 1);
+                    return {n: decos.length, svg: decos.filter((d) => d.querySelector('svg')).length,
+                            overlapBtn: overlapBtn, overlapTitle: overlapTitle, inside: inside,
+                            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
+                }""")
+                if info["n"] != 4 or info["svg"] != 4 or info["overlapBtn"] or info["overlapTitle"] or not info["inside"] or info["overflow"] != 0:
+                    fail(f"highres {width} {label}: corner decorations must clear fixed buttons/title: {info}")
+                if errs:
+                    fail(f"highres {width} {label} errors: {' | '.join(errs[:3])}")
+            finally:
+                ctx.close()
 
 
 def polish_checks(browser) -> None:

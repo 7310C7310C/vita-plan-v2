@@ -418,12 +418,21 @@
    High-resolution / large-viewport scaling for the embedded score frame
    (matches assets/css/highres.css breakpoints on the parent page).
    ========================================================================== */
-@media (min-width: 2000px) { html { font-size: 20px; } }
-@media (min-width: 2400px) { html { font-size: 24px; } }
-@media (min-width: 3000px) { html { font-size: 28px; } }
-@media (min-width: 3600px) { html { font-size: 32px; } }
-@media (min-width: 4800px) { html { font-size: 40px; } }
-@media (min-width: 2000px) {
+@media (min-width: 2000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1100px),
+       (min-width: 1300px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) { html { font-size: 20px; } }
+@media (min-width: 2400px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1500px),
+       (min-width: 1500px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) { html { font-size: 24px; } }
+@media (min-width: 3000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 2000px) { html { font-size: 28px; } }
+@media (min-width: 3600px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 2600px) { html { font-size: 32px; } }
+@media (min-width: 4800px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 3400px) { html { font-size: 40px; } }
+@media (min-width: 2000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1100px),
+       (min-width: 1300px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) {
   body.embed .wrap { max-width: 70rem; margin: 0 auto; padding: 4rem 1rem 5.75rem; }
   body.embed .score-wrap .bars,
   body.embed .bars { justify-content: center; }

@@ -5,23 +5,32 @@
    layouts below scale cards, inputs, fixed round controls, panels and the
    viewer together. No CSS custom properties, so EdgeHTML 13 can parse it.
    ========================================================================== */
-@media (min-width: 2000px) {
+@media (min-width: 2000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1100px),
+       (min-width: 1300px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) {
     html { font-size: 20px; }
 }
-@media (min-width: 2400px) {
+@media (min-width: 2400px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1500px),
+       (min-width: 1500px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) {
     html { font-size: 24px; }
 }
-@media (min-width: 3000px) {
+@media (min-width: 3000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 2000px) {
     html { font-size: 28px; }
 }
-@media (min-width: 3600px) {
+@media (min-width: 3600px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 2600px) {
     html { font-size: 32px; }
 }
-@media (min-width: 4800px) {
+@media (min-width: 4800px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 3400px) {
     html { font-size: 40px; }
 }
 
-@media (min-width: 2000px) {
+@media (min-width: 2000px),
+       (orientation: portrait) and (min-width: 768px) and (min-height: 1100px),
+       (min-width: 1300px) and (min-height: 700px) and (min-resolution: 1.15dppx) and (max-resolution: 1.65dppx) {
     /* ---------- main layout ---------- */
     .container { max-width: 62.5rem; padding: 1.25rem; }
     body.scheme-s12 .container { max-width: 55rem; padding: 2rem 1.5rem 6.25rem; }
@@ -152,4 +161,13 @@
     #v2AnnotBarBtn, #doodleEnterBtn, #doodleExitBtn { margin-left: .625rem; }
     #doodleClearBtn, #doodleEraserBtn, #doodleUndoBtn, #doodleRedoBtn { margin-left: .3125rem; }
     .loading-spinner { width: 2.5rem; height: 2.5rem; border-width: .25rem; margin-bottom: .625rem; }
+    /* christmas / classic 四角裝飾：跟隨放大後的固定圓鈕讓位（原 80px 基準 → 5rem） */
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-left,
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-left { top: 5rem !important; left: 5rem !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-top-right,
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-top-right { top: 5rem !important; right: 5rem !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-left,
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-left { bottom: 5rem !important; left: 5rem !important; }
+    body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-right,
+    body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-right { bottom: 5rem !important; right: 5rem !important; }
 }
