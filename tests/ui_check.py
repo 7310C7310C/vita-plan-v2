@@ -1478,7 +1478,7 @@ def highres_checks(browser) -> None:
                 dismiss_version_modal(page)
                 info = page.evaluate("""() => {
                     const rc = (el) => { const b = el.getBoundingClientRect(); return {x: b.x, y: b.y, r: b.right, b: b.bottom}; };
-                    const hit = (a, b) => !(a.r <= b.x || b.x <= a.x || a.b <= b.y || b.y <= a.y) && !(a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y);
+                    const hit = (a, b) => !(a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y);
                     const decos = [...document.querySelectorAll('.christmas-decoration')];
                     const dr = decos.map((d) => rc(d));
                     const btns = [...document.querySelectorAll('.language-button, .history-button')].map(rc);
