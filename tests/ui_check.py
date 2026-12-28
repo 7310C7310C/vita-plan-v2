@@ -1424,6 +1424,7 @@ def highres_checks(browser) -> None:
             const sb = score ? score.getBoundingClientRect() : null;
             return {
                 topbar: r('.viewer-topbar'), close: r('#close-viewer'), controls: r('.page-controls-container'),
+                versionBtnFs: parseFloat(getComputedStyle(document.querySelector('.version-toggle-button')).fontSize),
                 playerRoot: parseFloat(w.getComputedStyle(d.documentElement).fontSize),
                 scoreFs: one('.score'), h1Fs: one('header h1'),
                 scoreW: sb ? sb.width : 0, frameW: w.innerWidth,
@@ -1432,6 +1433,8 @@ def highres_checks(browser) -> None:
         }""")
         if viewer["topbar"]["h"] != 60 or viewer["close"]["w"] != 60 or viewer["controls"]["h"] != 48:
             fail(f"highres 2560 viewer chrome sizes wrong: {viewer}")
+        if abs(viewer["versionBtnFs"] - 21.6) > 0.6:
+            fail(f"highres 2560 version toggle label too small: {viewer}")
         if abs(viewer["playerRoot"] - 24) > 0.1 or viewer["scoreFs"] < 26 or viewer["h1Fs"] < 40:
             fail(f"highres 2560 player typography not scaled: {viewer}")
         if viewer["scoreW"] < viewer["frameW"] * 0.5 or viewer["overflow"] != 0:
@@ -1457,11 +1460,14 @@ def highres_checks(browser) -> None:
             return {playerRoot: parseFloat(w.getComputedStyle(d.documentElement).fontSize),
                     scoreFs: sc ? parseFloat(w.getComputedStyle(sc).fontSize) : 0,
                     h1Fs: h1 ? parseFloat(w.getComputedStyle(h1).fontSize) : 0,
+                    versionBtnFs: parseFloat(getComputedStyle(document.querySelector('.version-toggle-button')).fontSize),
                     scoreW: sc ? sc.getBoundingClientRect().width : 0, frameW: w.innerWidth,
                     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth};
         }""")
         if abs(pv["playerRoot"] - 24) > 0.1 or pv["scoreFs"] < 26 or pv["h1Fs"] < 40:
             fail(f"highres portrait player typography not scaled: {pv}")
+        if abs(pv["versionBtnFs"] - 21.6) > 0.6:
+            fail(f"highres portrait version toggle label too small: {pv}")
         if pv["scoreW"] < pv["frameW"] * 0.5 or pv["overflow"] != 0:
             fail(f"highres portrait player layout/overflow: {pv}")
         if errs:

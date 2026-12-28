@@ -778,6 +778,7 @@ button.category-card {
     display: flex;
     align-items: center;
     white-space: nowrap;
+    font-size: 0.9rem;
 }
 
 .version-toggle-button:hover {
@@ -1674,7 +1675,7 @@ body.search-active .language-button {
     border-radius: 3px;
     padding: 0 2px;
 }
-.doodle-btn{opacity:0.9;transition:opacity 0.2s;}.doodle-btn:hover{opacity:1;}
+.doodle-btn{opacity:0.9;transition:opacity 0.2s;font-size:0.9rem;}.doodle-btn:hover{opacity:1;}
 
 /* 查看器内联样式归位（原 index.html style=""） */
 #weeklyButton h2 { margin: 0; }
