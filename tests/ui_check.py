@@ -652,6 +652,18 @@ def scheme_checks(browser) -> None:
             )
             if gap == "missing" or abs(float(gap) - 8) > 0.6:
                 fail(f"s12 {width}px history rows need an 8px visual gap: {gap}")
+            hscroll = page.evaluate("""() => {
+                const p = document.getElementById('historyPanel');
+                const t = p.querySelector('.history-tab-container');
+                const pr = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
+                p.scrollLeft = 80;
+                const sl = p.scrollLeft;
+                p.scrollLeft = 0;
+                return {sw: p.scrollWidth, cw: p.clientWidth, sl: sl,
+                        tabL: tr.left - pr.left, tabR: tr.right - pr.right};
+            }""")
+            if hscroll["sw"] > hscroll["cw"] + 1 or hscroll["sl"] != 0 or hscroll["tabL"] < -1 or hscroll["tabR"] > 1:
+                fail(f"s12 {width}px history panel must not scroll/drag horizontally: {hscroll}")
             page.go_back()
             page.wait_for_timeout(400)
             closed = page.evaluate("() => ({show: document.getElementById('historyPanel').classList.contains('show'), cls: document.body.className})")
@@ -1378,6 +1390,19 @@ def highres_checks(browser) -> None:
                 fail(f"highres tablet {width}x{height}: controls not scaled: {info} (min card {min_card:.1f}, base {base_card_h:.1f})")
             if abs(info["titleFs"] - 2.35 * root_fs) > 0.2 or info["overflow"] != 0 or info["overlap"]:
                 fail(f"highres tablet {width}x{height}: title/overflow problem: {info}")
+            if width == 960:
+                page.evaluate("document.getElementById('historyButton').click()")
+                page.wait_for_timeout(350)
+                hsr = page.evaluate("""() => {
+                    const p = document.getElementById('historyPanel');
+                    p.scrollLeft = 80;
+                    const sl = p.scrollLeft;
+                    p.scrollLeft = 0;
+                    return {sw: p.scrollWidth, cw: p.clientWidth, sl: sl,
+                            vw: p.clientWidth, vh: p.clientHeight};
+                }""")
+                if hsr["sw"] > hsr["cw"] + 1 or hsr["sl"] != 0:
+                    fail(f"highres tablet 960x1600 history panel must not scroll horizontally: {hsr}")
             if errs:
                 fail(f"highres tablet {width}x{height} errors: {' | '.join(errs[:3])}")
         finally:

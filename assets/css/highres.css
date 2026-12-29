@@ -95,7 +95,7 @@
     .history-panel-header { padding: 1.25rem; }
     .history-panel-close { width: 2.8125rem; height: 2.8125rem; }
     .history-panel-content { padding: 0 .9375rem 1.25rem; }
-    .history-tab-container { margin: 0 -.9375rem .9375rem; }
+    .history-tab-container { margin: 0 0 .9375rem; }
     .history-tab { padding: .625rem; }
     body.scheme-s12 .history-panel-container .song-item { padding: .75rem .875rem; }
     .section-title, .section-header { margin: 1.5625rem 0 .9375rem; }
