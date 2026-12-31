@@ -156,6 +156,25 @@ def no_horizontal_overflow(page) -> int:
     return page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
 
 
+def _parse_rgb(s: str):
+    import re
+    m = re.search(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", s or "")
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def _rel_lum(rgb) -> float:
+    def ch(v):
+        v = v / 255.0
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+
+
+def _contrast(fg, bg) -> float:
+    a, b = _rel_lum(fg), _rel_lum(bg)
+    hi, lo = max(a, b), min(a, b)
+    return (hi + 0.05) / (lo + 0.05)
+
+
 def theme_checks(browser) -> None:
     """默认/圣诞主题，以及已删除主题链接回落默认。"""
     # 默认主题
@@ -1534,6 +1553,364 @@ def highres_checks(browser) -> None:
                     fail(f"highres {width} {label} errors: {' | '.join(errs[:3])}")
             finally:
                 ctx.close()
+
+
+
+def night_mode_checks(browser) -> None:
+    """夜间模式：右下角 icon 按钮、全主题深色、持久化、看谱时隐藏不可用。"""
+    from pathlib import Path
+    import re as _re
+    css_text = (Path(__file__).resolve().parent.parent / "assets/css/night.css").read_text(encoding="utf-8")
+    css_code = _re.sub(r"/\*.*?\*/", "", css_text, flags=_re.S)
+    if ":has(" in css_code or "var(--" in css_code or ":is(" in css_code:
+        fail("night.css must stay EdgeHTML-13 friendly (no :has/:is/CSS variables)")
+
+    def need_contrast(label, fg_s, bg_s, minimum=4.5):
+        fg, bg = _parse_rgb(fg_s), _parse_rgb(bg_s)
+        if not fg or not bg:
+            fail(f"night {label}: unparsable colors fg={fg_s!r} bg={bg_s!r}")
+            return
+        ratio = _contrast(fg, bg)
+        if ratio < minimum:
+            fail(f"night {label}: contrast {ratio:.2f} < {minimum} (fg={fg_s} bg={bg_s})")
+
+    def need_dark(label, bg_s, max_lum=0.08):
+        bg = _parse_rgb(bg_s)
+        if not bg:
+            fail(f"night {label}: unparsable background {bg_s!r}")
+            return
+        lum = _rel_lum(bg)
+        if lum > max_lum:
+            fail(f"night {label}: background too light (lum={lum:.3f}, bg={bg_s})")
+
+    STATE_JS = """() => {
+      const style = (sel) => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el); return {color: cs.color, bg: cs.backgroundColor, image: cs.backgroundImage, display: cs.display}; };
+      const btn = document.getElementById('nightModeButton');
+      if (!btn) return null;
+      const br = btn.getBoundingClientRect();
+      const bcs = getComputedStyle(btn);
+      const moon = btn.querySelector('.night-mode-icon-moon');
+      const sun = btn.querySelector('.night-mode-icon-sun');
+      return {
+        btn: {w: br.width, h: br.height, left: br.left, top: br.top, right: br.right, bottom: br.bottom,
+              position: bcs.position, display: bcs.display, bg: bcs.backgroundColor, color: bcs.color,
+              text: (btn.textContent || '').trim(), ariaPressed: btn.getAttribute('aria-pressed'),
+              ariaLabel: btn.getAttribute('aria-label') || '', title: btn.title || '', hidden: btn.hidden,
+              moon: moon ? getComputedStyle(moon).display : null,
+              sun: sun ? getComputedStyle(sun).display : null,
+              svgs: btn.querySelectorAll('svg').length, imgs: btn.querySelectorAll('img').length},
+        vw: innerWidth, vh: innerHeight,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        htmlClass: document.documentElement.className,
+        bodyClass: document.body.className,
+        dataNight: document.documentElement.getAttribute('data-night'),
+        stored: localStorage.getItem('vp_night_mode'),
+        body: style('body'), title: style('.main-title'),
+        card: style('#categoriesContainer .category-card'),
+        cardH2: style('#categoriesContainer .category-card h2'),
+        cardP: style('#categoriesContainer .category-card p'),
+        search: style('#searchInput'), searchIcon: style('.search-icon'),
+        prefSpan: style('#versionPreference span'),
+        hist: style('#historyButton'), lang: style('#languageButton')
+      };
+    }"""
+
+    def check_toggle(st, label, night=False):
+        if not st:
+            fail(f"night {label}: #nightModeButton missing")
+            return
+        b = st["btn"]
+        if b["position"] != "fixed" or b["display"] == "none" or b["hidden"]:
+            fail(f"night {label}: toggle must be visible fixed button: {b}")
+        if b["text"] != "" or b["svgs"] < 2 or b["imgs"] != 0:
+            fail(f"night {label}: toggle must be an icon-only button (no text): {b}")
+        if b["left"] < 0 or b["top"] < 0 or b["right"] > st["vw"] + 0.5 or b["bottom"] > st["vh"] + 0.5:
+            fail(f"night {label}: toggle outside viewport: {b}")
+        if st["vw"] - b["right"] > 48 or st["vh"] - b["bottom"] > 48:
+            fail(f"night {label}: toggle not anchored bottom-right: {b}")
+        if not b["ariaLabel"] or not b["title"]:
+            fail(f"night {label}: toggle missing accessible label/title: {b}")
+        if night:
+            if b["moon"] in ("none", None) or b["sun"] != "none":
+                fail(f"night {label}: moon icon must show in night mode: {b}")
+            if b["ariaPressed"] != "true":
+                fail(f"night {label}: aria-pressed must be true at night: {b}")
+        else:
+            if b["sun"] in ("none", None) or b["moon"] != "none":
+                fail(f"night {label}: sun icon must show in day mode: {b}")
+            if b["ariaPressed"] != "false":
+                fail(f"night {label}: aria-pressed must be false in day mode: {b}")
+        if st["overflow"] > 0:
+            fail(f"night {label}: toggle adds horizontal overflow {st['overflow']}")
+
+    themes = (("?theme=0", "default"), ("?theme=s12", "s12"), ("?theme=1", "christmas"), ("?theme=2", "classic"))
+    for q, label in themes:
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+        page = ctx.new_page()
+        errs: list[str] = []
+        page.on("pageerror", lambda e: errs.append(str(e)))
+        page.goto(BASE + q, wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        day = page.evaluate(STATE_JS)
+        check_toggle(day, f"{label} day")
+        day_theme_tokens = sorted(t for t in day["bodyClass"].split() if t not in ("night-mode",))
+        if day["htmlClass"].find("night-mode") >= 0:
+            fail(f"night {label}: night class present before toggle")
+        day_img = day["body"]["image"]
+
+        page.click("#nightModeButton")
+        page.wait_for_timeout(450)
+        n = page.evaluate(STATE_JS)
+        check_toggle(n, f"{label} night", True)
+        if n is None:
+            ctx.close(); continue
+        if "night-mode" not in n["htmlClass"] or "night-mode" not in n["bodyClass"]:
+            fail(f"night {label}: night class not applied: {n['htmlClass']!r} / {n['bodyClass']!r}")
+        if n["dataNight"] != "1" or n["stored"] != "1" or n["btn"]["ariaPressed"] != "true":
+            fail(f"night {label}: state not persisted/aria-pressed: {n['dataNight']} {n['stored']} {n['btn']['ariaPressed']}")
+        if n["btn"]["sun"] != "none" or n["btn"]["moon"] in ("none", None):
+            fail(f"night {label}: moon icon must replace sun at night: {n['btn']}")
+        if sorted(t for t in n["bodyClass"].split() if t != "night-mode") != day_theme_tokens:
+            fail(f"night {label}: night class must layer over theme, not replace it: {day['bodyClass']!r} -> {n['bodyClass']!r}")
+        need_dark(f"{label} body", n["body"]["bg"], 0.05)
+        need_contrast(f"{label} body text", n["body"]["color"], n["body"]["bg"], 7.0)
+        need_contrast(f"{label} main title", n["title"]["color"], n["body"]["bg"])
+        need_dark(f"{label} card", n["card"]["bg"], 0.08)
+        need_contrast(f"{label} card h2", n["cardH2"]["color"], n["card"]["bg"])
+        need_contrast(f"{label} card p", n["cardP"]["color"], n["card"]["bg"])
+        need_dark(f"{label} search input", n["search"]["bg"], 0.10)
+        need_contrast(f"{label} search text", n["search"]["color"], n["search"]["bg"])
+        need_contrast(f"{label} search icon", n["searchIcon"]["color"], n["search"]["bg"])
+        need_contrast(f"{label} version label", n["prefSpan"]["color"], n["body"]["bg"])
+        need_dark(f"{label} history button", n["hist"]["bg"], 0.15)
+        need_contrast(f"{label} history icon", n["hist"]["color"], n["hist"]["bg"])
+        need_contrast(f"{label} language icon", n["lang"]["color"], n["lang"]["bg"])
+        need_dark(f"{label} toggle", n["btn"]["bg"], 0.20)
+        need_contrast(f"{label} toggle icon", n["btn"]["color"], n["btn"]["bg"])
+        if n["body"]["bg"] == day["body"]["bg"] and n["body"]["image"] == day_img:
+            fail(f"night {label}: body colors did not change")
+
+        # category page: back button / heading / song pill
+        page.locator("#categoriesContainer .category-card").first.click()
+        page.wait_for_function("() => getComputedStyle(document.getElementById('category-view')).display === 'block'", timeout=8000)
+        page.wait_for_timeout(250)
+        cat = page.evaluate("""() => { const st = (sel) => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el); return {color: cs.color, bg: cs.backgroundColor}; };
+          return {body: st('body'), title: st('#categoryTitle'), back: st('#backButton'), song: st('#songsContainer .song-item'), num: st('#songsContainer .song-number'), titleText: st('#songsContainer .song-title')}; }""")
+        need_dark(f"{label} song pill", cat["song"]["bg"], 0.08)
+        need_contrast(f"{label} song title", cat["titleText"]["color"], cat["song"]["bg"])
+        need_contrast(f"{label} song number", cat["num"]["color"], cat["song"]["bg"])
+        need_dark(f"{label} back button", cat["back"]["bg"], 0.15)
+        need_contrast(f"{label} back label", cat["back"]["color"], cat["back"]["bg"])
+        need_contrast(f"{label} category title", cat["title"]["color"], cat["body"]["bg"])
+        page.click("#backButton")
+        page.wait_for_function("() => getComputedStyle(document.getElementById('main-view')).display === 'block'", timeout=8000)
+        page.wait_for_timeout(400)
+
+        # history drawer
+        page.click("#historyButton")
+        page.wait_for_timeout(450)
+        hist = page.evaluate("""() => { const st = (sel) => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el); return {color: cs.color, bg: cs.backgroundColor}; };
+          return {panel: st('.history-panel-container'), title: st('.history-panel-title'), tab: st('#recentTab'), close: st('#historyPanelClose'), empty: st('#recentlyViewedList .empty-list-message')}; }""")
+        if not hist["panel"]:
+            fail(f"night {label}: history panel missing")
+        else:
+            need_dark(f"{label} history panel", hist["panel"]["bg"], 0.08)
+            need_contrast(f"{label} history title", hist["title"]["color"], hist["panel"]["bg"])
+            need_contrast(f"{label} history tab", hist["tab"]["color"], hist["panel"]["bg"])
+            need_dark(f"{label} history close", hist["close"]["bg"], 0.15)
+            need_contrast(f"{label} history close icon", hist["close"]["color"], hist["close"]["bg"])
+            if hist["empty"]:
+                need_contrast(f"{label} empty text", hist["empty"]["color"], hist["panel"]["bg"])
+        page.click("#historyPanelClose")
+        page.wait_for_timeout(600)
+
+        # version modal
+        page.evaluate("document.getElementById('version-modal').style.display = 'flex'")
+        page.wait_for_timeout(150)
+        modal = page.evaluate("""() => { const st = (sel) => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el); return {color: cs.color, bg: cs.backgroundColor}; };
+          return {card: st('.version-modal-card'), title: st('#modalVersionTitle'), btn: st('.modal-version-btn:not(.primary-version-btn)'), primary: st('.modal-version-btn.primary-version-btn')}; }""")
+        need_dark(f"{label} modal card", modal["card"]["bg"], 0.08)
+        need_contrast(f"{label} modal title", modal["title"]["color"], modal["card"]["bg"])
+        need_contrast(f"{label} modal button", modal["btn"]["color"], modal["btn"]["bg"])
+        need_contrast(f"{label} modal primary", modal["primary"]["color"], modal["primary"]["bg"])
+        page.evaluate("document.getElementById('version-modal').style.display = 'none'")
+
+        # toast
+        page.evaluate("showToast('night')")
+        page.wait_for_timeout(100)
+        toast = page.evaluate("""() => { const el = document.querySelector('.toast-message'); if (!el) return null; const cs = getComputedStyle(el); return {color: cs.color, bg: cs.backgroundColor}; }""")
+        if toast:
+            need_contrast(f"{label} toast", toast["color"], toast["bg"])
+            page.evaluate("document.querySelectorAll('.toast-message').forEach(e => e.remove())")
+
+        # persistence across reload
+        page.reload(wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        r = page.evaluate(STATE_JS)
+        check_toggle(r, f"{label} reloaded night", True)
+        if "night-mode" not in r["bodyClass"] or r["stored"] != "1" or r["btn"]["ariaPressed"] != "true":
+            fail(f"night {label}: night mode must persist after reload: {r['bodyClass']} stored={r['stored']}")
+        need_dark(f"{label} reloaded body", r["body"]["bg"], 0.05)
+
+        # toggle off restores the day theme
+        page.click("#nightModeButton")
+        page.wait_for_timeout(650)
+        off = page.evaluate(STATE_JS)
+        check_toggle(off, f"{label} off")
+        if "night-mode" in off["bodyClass"] or "night-mode" in off["htmlClass"] or off["stored"] != "0" or off["btn"]["ariaPressed"] != "false":
+            fail(f"night {label}: toggle off state wrong: {off['bodyClass']} stored={off['stored']}")
+        if off["body"]["bg"] != day["body"]["bg"] or off["body"]["image"] != day_img:
+            fail(f"night {label}: day colors not restored after toggle off")
+        if errs:
+            fail(f"night {label}: page errors: {' | '.join(errs[:3])}")
+        ctx.close()
+
+    # saved setting applies across every theme
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=0", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.click("#nightModeButton")
+    page.wait_for_timeout(300)
+    for q, label in (("?theme=s12", "s12"), ("?theme=1", "christmas"), ("?theme=2", "classic")):
+        page.goto(BASE + q, wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        got = page.evaluate(STATE_JS)
+        if "night-mode" not in got["bodyClass"]:
+            fail(f"night cross-theme {label}: saved night mode not applied to {label}")
+        need_dark(f"cross-theme {label} body", got["body"]["bg"], 0.05)
+        need_contrast(f"cross-theme {label} body text", got["body"]["color"], got["body"]["bg"], 7.0)
+    # EN switching keeps the toggle icon-only and translates its accessible label
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.click("#languageButton")
+    page.wait_for_timeout(500)
+    lang_btn = page.evaluate("""() => { const b = document.getElementById('nightModeButton'); return {text: (b.textContent || '').trim(), title: b.title, aria: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), svgs: b.querySelectorAll('svg').length}; }""")
+    if lang_btn["text"] != "" or lang_btn["title"] != "Toggle night mode" or lang_btn["aria"] != "Toggle night mode" or lang_btn["pressed"] != "true":
+        fail(f"night EN toggle metadata wrong: {lang_btn}")
+    if errs:
+        fail("night cross-theme errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # admin publish moves theme-s12.css to the end of <head> (after night.css); overrides must still win
+    for q, label in (("?theme=s12", "s12"), ("?theme=1", "christmas")):
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+        page = ctx.new_page()
+        page.goto(BASE + q, wait_until="load", timeout=60000)
+        wait_app(page)
+        dismiss_version_modal(page)
+        moved = page.evaluate("""() => { const l = document.querySelector('link[href*="theme-s12.css"]'); if (!l) return false; l.parentNode.appendChild(l); return true; }""")
+        if not moved:
+            fail(f"night order {label}: theme-s12 link missing")
+        page.click("#nightModeButton")
+        page.wait_for_timeout(400)
+        got = page.evaluate(STATE_JS)
+        need_dark(f"order {label} body", got["body"]["bg"], 0.05)
+        need_dark(f"order {label} card", got["card"]["bg"], 0.08)
+        need_contrast(f"order {label} card h2", got["cardH2"]["color"], got["card"]["bg"])
+        need_contrast(f"order {label} search", got["search"]["color"], got["search"]["bg"])
+        ctx.close()
+
+    # toggle hidden and inert while viewing JSON / image scores; visible again after close
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, service_workers="block")
+    page = ctx.new_page()
+    errs = []
+    page.on("pageerror", lambda e: errs.append(str(e)))
+    page.goto(BASE + "?theme=s12", wait_until="load", timeout=60000)
+    wait_app(page)
+    dismiss_version_modal(page)
+    page.click("#nightModeButton")
+    page.wait_for_timeout(300)
+    page.goto(BASE + "cl/001", wait_until="load", timeout=60000)
+    wait_score_ready(page)
+    st = page.evaluate("""() => { const b = document.getElementById('nightModeButton'); return {hidden: b.hidden, display: getComputedStyle(b).display, viewer: getComputedStyle(document.getElementById('viewer-view')).display, night: document.body.classList.contains('night-mode')}; }""")
+    if st["viewer"] != "flex" or not st["hidden"] or st["display"] != "none" or not st["night"]:
+        fail(f"night JSON viewer: toggle must be hidden/disabled while viewing: {st}")
+    page.evaluate("document.getElementById('nightModeButton').click()")
+    page.wait_for_timeout(150)
+    if not page.evaluate("() => document.body.classList.contains('night-mode')"):
+        fail("night JSON viewer: programmatic click while viewing must not toggle night mode")
+    page.click("#close-viewer")
+    page.wait_for_function("() => getComputedStyle(document.getElementById('viewer-view')).display === 'none'", timeout=8000)
+    page.wait_for_timeout(150)
+    after = page.evaluate("""() => { const b = document.getElementById('nightModeButton'); return {hidden: b.hidden, display: getComputedStyle(b).display, viewer: getComputedStyle(document.getElementById('viewer-view')).display}; }""")
+    if after["hidden"] or after["display"] == "none":
+        fail(f"night JSON viewer: toggle must return after closing viewer: {after}")
+    page.click("#nightModeButton")
+    page.wait_for_timeout(250)
+    if page.evaluate("() => document.body.classList.contains('night-mode')"):
+        fail("night JSON viewer: toggle must be clickable after closing viewer")
+    page.click("#nightModeButton")
+    page.wait_for_timeout(250)
+
+    page.goto(BASE + "lz/009", wait_until="load", timeout=60000)
+    page.wait_for_function("() => getComputedStyle(document.getElementById('viewer-view')).display === 'flex'", timeout=20000)
+    page.wait_for_function("() => { const i = document.getElementById('sheet-image'); return !!(i && i.complete && i.naturalWidth > 0); }", timeout=20000)
+    page.wait_for_timeout(200)
+    img_st = page.evaluate("""() => { const b = document.getElementById('nightModeButton'); return {hidden: b.hidden, display: getComputedStyle(b).display, viewer: getComputedStyle(document.getElementById('viewer-view')).display, night: document.body.classList.contains('night-mode')}; }""")
+    if img_st["viewer"] != "flex" or not img_st["hidden"] or img_st["display"] != "none" or not img_st["night"]:
+        fail(f"night image viewer: toggle must be hidden/disabled while viewing image score: {img_st}")
+    page.evaluate("document.getElementById('nightModeButton').click()")
+    page.wait_for_timeout(150)
+    if not page.evaluate("() => document.body.classList.contains('night-mode')"):
+        fail("night image viewer: programmatic click while viewing must not toggle night mode")
+    page.click("#close-viewer")
+    page.wait_for_function("() => getComputedStyle(document.getElementById('viewer-view')).display === 'none'", timeout=8000)
+    page.wait_for_timeout(150)
+    img_after = page.evaluate("""() => { const b = document.getElementById('nightModeButton'); return {hidden: b.hidden, display: getComputedStyle(b).display}; }""")
+    if img_after["hidden"] or img_after["display"] == "none":
+        fail(f"night image viewer: toggle must return after closing image viewer: {img_after}")
+    if errs:
+        fail("night viewer errors: " + " | ".join(errs[:3]))
+    ctx.close()
+
+    # mobile / narrow: button inside viewport, no horizontal overflow, clear of christmas decorations, last card not covered
+    for q, label in themes:
+        for w, h in ((390, 844), (320, 568)):
+            ctx = browser.new_context(viewport={"width": w, "height": h}, is_mobile=True, has_touch=True, service_workers="block")
+            page = ctx.new_page()
+            page.goto(BASE + q, wait_until="load", timeout=60000)
+            wait_app(page)
+            dismiss_version_modal(page)
+            for night in (False, True):
+                if night:
+                    page.click("#nightModeButton")
+                    page.wait_for_timeout(350)
+                info = page.evaluate("""() => {
+                  const b = document.getElementById('nightModeButton');
+                  const r = b.getBoundingClientRect();
+                  const br = {l: r.left, t: r.top, r: r.right, b: r.bottom};
+                  const hit = (a, c) => !(a.r <= c.l || c.r <= a.l || a.b <= c.t || c.b <= a.t);
+                  const decos = [...document.querySelectorAll('.christmas-decoration')].map((d) => { const q = d.getBoundingClientRect(); return {cls: d.className, l: q.left, t: q.top, r: q.right, b: q.bottom}; });
+                  return {rect: [r.left, r.top, r.right, r.bottom], display: getComputedStyle(b).display, hidden: b.hidden,
+                          inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+                          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                          decoHits: decos.filter((d) => hit(d, br)).map((d) => d.cls)};
+                }""")
+                mode = "night" if night else "day"
+                if not info["inView"] or info["display"] == "none" or info["hidden"] or info["overflow"] > 0:
+                    fail(f"night mobile {label} {w}px {mode}: button/viewport problem: {info}")
+                if info["decoHits"]:
+                    fail(f"night mobile {label} {w}px {mode}: toggle overlaps christmas decoration: {info['decoHits']}")
+            page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+            page.wait_for_timeout(200)
+            cover = page.evaluate("""() => {
+              const b = document.getElementById('nightModeButton').getBoundingClientRect();
+              const cards = [...document.querySelectorAll('#categoriesContainer .category-card')];
+              if (!cards.length) return {ok: true};
+              const last = cards[cards.length - 1].getBoundingClientRect();
+              return {ok: last.bottom <= b.top + 0.5, lastBottom: last.bottom, btnTop: b.top};
+            }""")
+            if not cover["ok"]:
+                fail(f"night mobile {label} {w}px: container bottom padding must keep last card clear of toggle: {cover}")
+            ctx.close()
 
 
 def polish_checks(browser) -> None:
@@ -3311,6 +3688,7 @@ def main() -> int:
         scheme_checks(browser)
         s12_surface_checks(browser)
         polish_checks(browser)
+        night_mode_checks(browser)
 
         browser.close()
 

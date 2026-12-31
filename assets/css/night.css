@@ -1,0 +1,930 @@
+/* ==========================================================================
+   Night mode
+   - Bottom-right toggle button: visible/usable only outside the score viewer.
+   - Dark theme layered over every site theme (default / s12 / christmas /
+     christmas-classic) with explicit overrides; no CSS variables, :is(), :has()
+     or other selectors unsupported by EdgeHTML 13.
+   ========================================================================== */
+
+/* ---------- toggle button (day styles) ---------- */
+.night-mode-button {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 105;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .22);
+    background-color: #8c6a4d;
+    background-image: linear-gradient(180deg, #9a7658 0%, #7d5d42 100%);
+    color: #fff8ec;
+    box-shadow: 0 1px 0 #5c4530, 0 4px 12px rgba(60, 40, 20, .28), inset 0 1px 0 rgba(255, 255, 255, .16);
+    font-family: inherit;
+    font-size: .92rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform .12s ease, background-image .16s ease, box-shadow .16s ease, color .16s ease, border-color .16s ease;
+}
+.night-mode-button:hover {
+    background-image: linear-gradient(180deg, #a88363 0%, #8a684b 100%);
+}
+.night-mode-button:active {
+    transform: translateY(1px);
+}
+.night-mode-button:focus {
+    outline: none;
+}
+.night-mode-button:focus-visible {
+    outline: 2px solid #c9a26b;
+    outline-offset: 2px;
+}
+.night-mode-icon {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: 0 0 auto;
+}
+.night-mode-icon-moon {
+    display: none;
+}
+#nightModeButton[hidden] {
+    display: none !important;
+}
+/* while the score viewer is open the toggle must not be visible or clickable */
+body.v2-viewer-open #nightModeButton,
+body.v2-active #nightModeButton {
+    display: none !important;
+}
+
+/* round-paper theme (s12) day button matches its pill controls */
+body.scheme-s12 .night-mode-button {
+    border: 0;
+    background-color: #e8dfd3;
+    background-image: linear-gradient(180deg, #efe6da 0%, #e8dfd3 100%);
+    color: #5a4a3a;
+    box-shadow: inset 0 0 0 1px #d4c8b8, 0 1px 3px rgba(90, 74, 58, .13), inset 0 1px 0 rgba(250, 246, 239, .70);
+}
+body.scheme-s12 .night-mode-button:hover {
+    background-image: linear-gradient(180deg, #eadfd1 0%, #dfd2c0 100%);
+}
+body.scheme-s12 .night-mode-button:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 0 0 1px #d4c8b8, inset 0 1px 3px rgba(90, 74, 58, .14);
+}
+/* christmas on s12 base: pine green + gold edge */
+body.scheme-s12.christmas-theme .night-mode-button {
+    border: 0;
+    background-color: #2f5a42;
+    background-image: linear-gradient(180deg, #35644a 0%, #234532 100%);
+    color: #f6e4ad;
+    box-shadow: inset 0 0 0 1px #c9a24b, 0 1px 3px rgba(23, 53, 37, .25), inset 0 1px 0 rgba(255, 246, 214, .16);
+}
+body.scheme-s12.christmas-theme .night-mode-button:hover {
+    background-image: linear-gradient(180deg, #3b7053 0%, #2a513b 100%);
+}
+/* classic christmas: old red + gold button */
+body.christmas-theme:not(.scheme-theme) .night-mode-button {
+    border: 2px solid #ffd700;
+    background-color: #b22222;
+    background-image: linear-gradient(145deg, #b22222 0%, #cd5c5c 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+body.christmas-theme:not(.scheme-theme) .night-mode-button:hover {
+    background-image: linear-gradient(145deg, #cd5c5c 0%, #dc143c 100%);
+}
+
+@media (max-width: 768px) {
+    .night-mode-button {
+        right: .9375rem;
+        bottom: .9375rem;
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+    .night-mode-icon {
+        width: 1.1rem;
+        height: 1.1rem;
+    }
+}
+
+/* keep the last list item scrollable clear of the fixed toggle */
+html body .container {
+    padding-bottom: 5rem;
+}
+
+/* christmas corner decoration must not overlap the toggle on narrow screens */
+@media (max-width: 1200px) {
+    html body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-right,
+    html body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-right {
+        bottom: 4.5rem !important;
+        right: .75rem !important;
+    }
+}
+@media (max-width: 380px) {
+    html body.scheme-s12.christmas-theme .christmas-decoration.deco-bottom-right,
+    html body.christmas-theme:not(.scheme-theme) .christmas-decoration.deco-bottom-right {
+        bottom: 3.75rem !important;
+        right: .5rem !important;
+    }
+}
+
+/* ==========================================================================
+   Night palette (default / s12)
+   ========================================================================== */
+html.night-mode {
+    background-color: #14110e !important;
+}
+html.night-mode body {
+    background: #14110e !important;
+    color: #f0e7d8 !important;
+}
+html.night-mode body::before {
+    background-image: none !important;
+}
+
+/* headings and quiet text */
+html.night-mode body .main-title {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+html.night-mode body #categoryTitle,
+html.night-mode body #weeklyTitle {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+html.night-mode body .update-date,
+html.night-mode body #weeklyButton .update-date {
+    color: #c8b391 !important;
+}
+html.night-mode body #weeklyButtonDate {
+    color: #e6c48f !important;
+    text-shadow: none !important;
+}
+html.night-mode body .search-results-title {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+html.night-mode body .no-results,
+html.night-mode body .empty-list-message {
+    color: #b7a78f !important;
+    text-shadow: none !important;
+}
+html.night-mode body .section-title {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+
+/* cards and songs */
+html.night-mode body .category-card,
+html.night-mode body #weeklyButton.category-card,
+html.night-mode body .categories-list .category-card,
+html.night-mode body #songsContainer .category-card {
+    background-color: #1f1a15 !important;
+    background-image: linear-gradient(180deg, #241e18 0%, #1a1511 100%) !important;
+    border: 1px solid #3f352b !important;
+    box-shadow: 0 1px 0 #14110e, 0 4px 12px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+    color: #f0e7d8 !important;
+}
+html.night-mode body .category-card:hover,
+html.night-mode body #weeklyButton.category-card:hover,
+html.night-mode body .categories-list .category-card:hover,
+html.night-mode body #songsContainer .category-card:hover {
+    border-color: #5a4a38 !important;
+    background-image: linear-gradient(180deg, #2c241c 0%, #221b15 100%) !important;
+    box-shadow: 0 2px 0 #14110e, 0 8px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+}
+html.night-mode body .category-card h2,
+html.night-mode body #weeklyButton h2 {
+    color: #f0d4a4 !important;
+    text-shadow: none !important;
+}
+html.night-mode body .category-card p {
+    color: #b7a78f !important;
+}
+html.night-mode body .song-item {
+    background-color: #1f1a15 !important;
+    background-image: linear-gradient(180deg, #241e18 0%, #1a1511 100%) !important;
+    border: 1px solid #3a3128 !important;
+    box-shadow: 0 1px 0 #14110e, 0 3px 8px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .04) !important;
+    color: #f0e7d8 !important;
+}
+html.night-mode body .song-item:hover {
+    border-color: #5a4a38 !important;
+    background-image: linear-gradient(180deg, #2c241c 0%, #221b15 100%) !important;
+    box-shadow: 0 2px 0 #14110e, 0 7px 15px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+}
+html.night-mode body .song-number {
+    color: #e0b77f !important;
+    text-shadow: none !important;
+}
+html.night-mode body .song-title {
+    color: #f0e7d8 !important;
+}
+html.night-mode body .song-category {
+    background: #5b452f !important;
+    color: #fff3e2 !important;
+    text-shadow: none !important;
+    box-shadow: inset 0 0 0 1px #70573d !important;
+}
+html.night-mode body .search-highlight {
+    background: #6a5220 !important;
+    color: #fff4d8 !important;
+}
+
+/* back button */
+html.night-mode body .back-button {
+    background-color: #2a221b !important;
+    background-image: linear-gradient(180deg, #2f261e 0%, #231c16 100%) !important;
+    border: 1px solid #4a3d30 !important;
+    color: #f0e7d8 !important;
+    box-shadow: 0 1px 0 #14110e, 0 3px 8px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+}
+html.night-mode body .back-button:hover {
+    background-image: linear-gradient(180deg, #382e24 0%, #2a221b 100%) !important;
+    border-color: #5a4a38 !important;
+    box-shadow: 0 2px 0 #14110e, 0 7px 15px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+}
+
+/* search and version controls */
+html.night-mode body .search-input {
+    background-color: #1e1813 !important;
+    background-image: none !important;
+    border-color: #3f352b !important;
+    color: #f0e7d8 !important;
+    box-shadow: none !important;
+}
+html.night-mode body .search-input::placeholder {
+    color: #9c8d7a !important;
+}
+html.night-mode body .search-input:focus {
+    border-color: #b28a55 !important;
+    box-shadow: 0 0 0 3px rgba(178, 138, 85, .22) !important;
+}
+html.night-mode body .search-icon {
+    color: #d8b27c !important;
+}
+html.night-mode body .clear-search {
+    color: #cdbfab !important;
+}
+html.night-mode body .clear-search:hover {
+    color: #f0e7d8 !important;
+}
+html.night-mode body .version-preference {
+    background-color: #1d1813 !important;
+    background-image: none !important;
+    border: 1px solid #3a3128 !important;
+    color: #cbbcab !important;
+    box-shadow: none !important;
+}
+html.night-mode body .version-preference span {
+    color: #cbbcab !important;
+}
+html.night-mode body .version-select {
+    background-color: #1e1813 !important;
+    background-image: none !important;
+    border: 1px solid #3f352b !important;
+    color: #f0e7d8 !important;
+}
+html.night-mode body .version-select:hover {
+    border-color: #5a4a38 !important;
+}
+html.night-mode body .version-select:focus {
+    border-color: #b28a55 !important;
+    box-shadow: 0 0 0 3px rgba(178, 138, 85, .22) !important;
+}
+html.night-mode body .version-select option {
+    background: #1e1813;
+    color: #f0e7d8;
+}
+html.night-mode body.scheme-s12 .version-preference {
+    background-color: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+/* fixed round controls */
+html.night-mode body .language-button,
+html.night-mode body .history-button,
+html.night-mode body .history-panel-close {
+    background-color: #2a221b !important;
+    background-image: linear-gradient(180deg, #30271f 0%, #231c16 100%) !important;
+    border: 0 !important;
+    color: #e9c790 !important;
+    box-shadow: inset 0 0 0 1px #4a3d30, 0 2px 6px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+}
+html.night-mode body .language-button:hover,
+html.night-mode body .history-button:hover,
+html.night-mode body .history-panel-close:hover {
+    background-image: linear-gradient(180deg, #3a2f25 0%, #2b231c 100%) !important;
+    box-shadow: inset 0 0 0 1px #5a4a38, 0 3px 8px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08) !important;
+}
+
+/* history / favorites drawer */
+html.night-mode body .history-panel-container {
+    background-color: #17130f !important;
+    background-image: linear-gradient(180deg, #1d1813 0%, #13100c 100%) !important;
+    border-left: 1px solid #3a3128 !important;
+    box-shadow: none !important;
+}
+html.night-mode body .history-panel-container::before {
+    background-image: none !important;
+}
+html.night-mode body .history-panel-container.show {
+    box-shadow: -2px 0 0 #3a3128, -12px 0 28px rgba(0, 0, 0, .45), inset 1px 0 0 rgba(255, 255, 255, .04) !important;
+}
+html.night-mode body .history-panel-header,
+html.night-mode body .history-tab-container {
+    border-bottom-color: #3a3128 !important;
+}
+html.night-mode body .history-panel-title {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+html.night-mode body .history-tab {
+    color: #b9a88f !important;
+    background-color: transparent !important;
+    border: 0 !important;
+}
+html.night-mode body .history-tab:hover {
+    background-color: rgba(234, 196, 141, .07) !important;
+    color: #e6d5bd !important;
+}
+html.night-mode body .history-tab.active {
+    color: #eac48d !important;
+    background-color: rgba(234, 196, 141, .10) !important;
+    border: 0 !important;
+    border-bottom: 2px solid #eac48d !important;
+}
+html.night-mode body .clear-button {
+    background: transparent !important;
+    border: 0 !important;
+    color: #eac48d !important;
+    box-shadow: none !important;
+}
+html.night-mode body .unfavorite-button {
+    color: #e9c790 !important;
+}
+html.night-mode body .unfavorite-button:hover {
+    background-color: rgba(255, 94, 94, .12) !important;
+}
+
+/* version modal */
+html.night-mode body #version-modal {
+    background: rgba(0, 0, 0, .68) !important;
+}
+html.night-mode body .version-modal-card {
+    background-color: #1c1713 !important;
+    background-image: linear-gradient(180deg, #221c16 0%, #17130f 100%) !important;
+    border: 1px solid #4a3d30 !important;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+    color: #f0e7d8 !important;
+}
+html.night-mode body .version-modal-title,
+html.night-mode body #modalVersionTitle {
+    color: #eac48d !important;
+    text-shadow: none !important;
+}
+html.night-mode body .modal-version-btn {
+    background-color: #2a221b !important;
+    background-image: linear-gradient(180deg, #30271f 0%, #231c16 100%) !important;
+    border: 1px solid #4a3d30 !important;
+    color: #f0e7d8 !important;
+    box-shadow: 0 1px 0 #14110e, 0 4px 10px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+}
+html.night-mode body .modal-version-btn:hover {
+    background-image: linear-gradient(180deg, #3a2f25 0%, #2b231c 100%) !important;
+}
+html.night-mode body .modal-version-btn.primary-version-btn {
+    background-color: #6f4c30 !important;
+    background-image: linear-gradient(180deg, #805836 0%, #634328 100%) !important;
+    border: 1px solid #a27a4a !important;
+    color: #fff6e9 !important;
+    box-shadow: 0 2px 0 #3e2a19, 0 12px 24px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+}
+html.night-mode body .modal-version-btn.primary-version-btn:hover {
+    background-image: linear-gradient(180deg, #8d623c 0%, #6f4c30 100%) !important;
+}
+
+/* toast */
+html.night-mode body .toast-message {
+    background: #33281e !important;
+    color: #f7eedf !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45), inset 0 0 0 1px #5a4a38 !important;
+}
+
+/* the toggle itself while night mode is active */
+html.night-mode body .night-mode-button {
+    background-color: #2a221b !important;
+    background-image: linear-gradient(180deg, #332a21 0%, #241d17 100%) !important;
+    border: 1px solid #6b5837 !important;
+    color: #f4e7cf !important;
+    box-shadow: 0 1px 0 #14110e, 0 6px 16px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .06) !important;
+}
+html.night-mode body .night-mode-button:hover {
+    background-image: linear-gradient(180deg, #3c3126 0%, #2c241c 100%) !important;
+}
+html.night-mode body .night-mode-icon-sun {
+    display: none !important;
+}
+html.night-mode body .night-mode-icon-moon {
+    display: block !important;
+}
+
+/* ==========================================================================
+   Christmas on s12 base (red / gold / pine green night palette)
+   ========================================================================== */
+html.night-mode body.scheme-s12.christmas-theme {
+    background: #10130f !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .main-title {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #categoryTitle,
+html.night-mode body.scheme-s12.christmas-theme #weeklyTitle {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .update-date {
+    color: #c9bd9f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #weeklyButtonDate {
+    color: #e0bd72 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .search-results-title {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .no-results,
+html.night-mode body.scheme-s12.christmas-theme .empty-list-message {
+    color: #b3a78f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .section-title {
+    color: #f09a8b !important;
+}
+
+html.night-mode body.scheme-s12.christmas-theme .category-card,
+html.night-mode body.scheme-s12.christmas-theme .categories-list .category-card,
+html.night-mode body.scheme-s12.christmas-theme #songsContainer .category-card {
+    background-color: #1c1b15 !important;
+    background-image: linear-gradient(180deg, #23211a 0%, #181712 100%) !important;
+    border: 1px solid #5b4c2d !important;
+    box-shadow: 0 1px 0 #10130f, 0 4px 12px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .04) !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .category-card:hover,
+html.night-mode body.scheme-s12.christmas-theme .categories-list .category-card:hover,
+html.night-mode body.scheme-s12.christmas-theme #songsContainer .category-card:hover {
+    border-color: #7d683c !important;
+    background-image: linear-gradient(180deg, #2a281f 0%, #1e1c16 100%) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .category-card h2 {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .category-card p {
+    color: #9fd0b0 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #weeklyButton.category-card {
+    background-color: #4a1c1c !important;
+    background-image: linear-gradient(180deg, #5a2020 0%, #391414 100%) !important;
+    border: 1px solid #7d683c !important;
+    box-shadow: 0 1px 0 #1c0c0c, 0 8px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 246, 214, .10) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #weeklyButton.category-card:hover {
+    background-image: linear-gradient(180deg, #692626 0%, #431717 100%) !important;
+    border-color: #a47c3f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #weeklyButton h2 {
+    color: #f8e7b5 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #weeklyButton .update-date {
+    color: #e0bd72 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .song-item {
+    background-color: #1c1b15 !important;
+    background-image: linear-gradient(180deg, #23211a 0%, #181712 100%) !important;
+    border: 1px solid #524529 !important;
+    box-shadow: 0 1px 0 #10130f, 0 3px 8px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04) !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .song-item:hover {
+    border-color: #7d683c !important;
+    background-image: linear-gradient(180deg, #2a281f 0%, #1e1c16 100%) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .song-number {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .song-title {
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .song-category {
+    background: #274234 !important;
+    color: #c6e2cf !important;
+    box-shadow: inset 0 0 0 1px #3f6a51 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .search-highlight {
+    background: #6a4a20 !important;
+    color: #fff1d0 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .search-input {
+    background-color: #1a1813 !important;
+    border-color: #5b4c2d !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .search-input:focus {
+    border-color: #b08a4a !important;
+    box-shadow: 0 0 0 3px rgba(176, 138, 74, .22) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .search-icon {
+    color: #e0bd72 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .clear-search {
+    color: #d3c8b2 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .version-preference span {
+    color: #c9bd9f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .version-select {
+    background-color: #1a1813 !important;
+    border-color: #5b4c2d !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .version-select option {
+    background: #1a1813;
+    color: #f2ead9;
+}
+html.night-mode body.scheme-s12.christmas-theme .back-button {
+    background-color: #6f2626 !important;
+    background-image: linear-gradient(180deg, #7a2b2b 0%, #551b1b 100%) !important;
+    border: 1px solid #a47c3f !important;
+    color: #f8e7b5 !important;
+    box-shadow: 0 1px 0 #3a1010, 0 3px 8px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 246, 214, .12) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .back-button:hover {
+    background-image: linear-gradient(180deg, #8a3333 0%, #642121 100%) !important;
+    border-color: #c0964f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .language-button,
+html.night-mode body.scheme-s12.christmas-theme .history-button,
+html.night-mode body.scheme-s12.christmas-theme .history-panel-close {
+    background-color: #264234 !important;
+    background-image: linear-gradient(180deg, #2c4a3a 0%, #1c3428 100%) !important;
+    border: 0 !important;
+    color: #f6e4ad !important;
+    box-shadow: inset 0 0 0 1px #a47c3f, 0 2px 6px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 246, 214, .10) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .language-button:hover,
+html.night-mode body.scheme-s12.christmas-theme .history-button:hover,
+html.night-mode body.scheme-s12.christmas-theme .history-panel-close:hover {
+    background-image: linear-gradient(180deg, #335645 0%, #224033 100%) !important;
+    box-shadow: inset 0 0 0 1px #c0964f, 0 3px 8px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 246, 214, .12) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-panel-container {
+    background-color: #14130f !important;
+    background-image: linear-gradient(180deg, #1a1913 0%, #11100c 100%) !important;
+    border-left: 1px solid #5b4c2d !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-panel-container.show {
+    box-shadow: -2px 0 0 #5b4c2d, -12px 0 28px rgba(0, 0, 0, .5), inset 1px 0 0 rgba(255, 255, 255, .04) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-panel-header,
+html.night-mode body.scheme-s12.christmas-theme .history-tab-container {
+    border-bottom-color: #5b4c2d !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-panel-title {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-tab {
+    color: #c9bda7 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-tab:hover {
+    background-color: rgba(240, 154, 139, .08) !important;
+    color: #f3dfa6 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .history-tab.active {
+    color: #f09a8b !important;
+    background-color: rgba(240, 154, 139, .12) !important;
+    border-bottom-color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .clear-button {
+    color: #e0bd72 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme #version-modal {
+    background: rgba(0, 0, 0, .66) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .version-modal-card {
+    background-color: #1d1b15 !important;
+    background-image: linear-gradient(180deg, #23211a 0%, #171610 100%) !important;
+    border: 1px solid #7d683c !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .version-modal-title,
+html.night-mode body.scheme-s12.christmas-theme #modalVersionTitle {
+    color: #f09a8b !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .modal-version-btn {
+    background-color: #27251d !important;
+    background-image: linear-gradient(180deg, #2c2920 0%, #201e18 100%) !important;
+    border: 1px solid #5b4c2d !important;
+    color: #f2ead9 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .modal-version-btn:hover {
+    background-image: linear-gradient(180deg, #343025 0%, #26231c 100%) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn {
+    background-color: #7a2828 !important;
+    background-image: linear-gradient(180deg, #8a2f2f 0%, #601d1d 100%) !important;
+    border: 1px solid #b08847 !important;
+    color: #fff3da !important;
+    box-shadow: 0 2px 0 #3a1010, 0 12px 24px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 246, 214, .12) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .modal-version-btn.primary-version-btn:hover {
+    background-image: linear-gradient(180deg, #9a3636 0%, #6d2222 100%) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .toast-message {
+    background: #2a2118 !important;
+    color: #f8e7b5 !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45), inset 0 0 0 1px #a47c3f !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .snowflake {
+    color: #e8c27a !important;
+    opacity: .5 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .snowflake:nth-child(3n) {
+    color: #8fc7a0 !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .night-mode-button {
+    background-color: #264234 !important;
+    background-image: linear-gradient(180deg, #2c4a3a 0%, #1c3428 100%) !important;
+    border: 1px solid #8a6d38 !important;
+    color: #f6e4ad !important;
+    box-shadow: inset 0 0 0 1px #a47c3f, 0 6px 16px rgba(0, 0, 0, .45) !important;
+}
+html.night-mode body.scheme-s12.christmas-theme .night-mode-button:hover {
+    background-image: linear-gradient(180deg, #335645 0%, #224033 100%) !important;
+}
+
+/* ==========================================================================
+   Classic christmas (old dark-green / red-card theme) night palette
+   ========================================================================== */
+html.night-mode body.christmas-theme:not(.scheme-theme) {
+    background-color: #0b100d !important;
+    background-image: linear-gradient(135deg, #0b110d 0%, #111a13 50%, #0b110d 100%) !important;
+    color: #f4ecd9 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .main-title {
+    color: #f0cf78 !important;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, .55) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #categoryTitle,
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyTitle {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .update-date {
+    color: #d9b76a !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyButtonDate {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .search-results-title {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .no-results,
+html.night-mode body.christmas-theme:not(.scheme-theme) .empty-list-message {
+    color: #d9b76a !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .section-title {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .loading-indicator {
+    color: #e8c46f !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .category-card,
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyButton.category-card,
+html.night-mode body.christmas-theme:not(.scheme-theme) .categories-list .category-card,
+html.night-mode body.christmas-theme:not(.scheme-theme) #songsContainer .category-card {
+    background-color: #341515 !important;
+    background-image: linear-gradient(145deg, #421a1a 0%, #2a1010 100%) !important;
+    border: 2px solid #8f7239 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .4) !important;
+    color: #f4ecd9 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .category-card:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyButton.category-card:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) .categories-list .category-card:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) #songsContainer .category-card:hover {
+    border-color: #b08c45 !important;
+    background-image: linear-gradient(145deg, #4c1e1e 0%, #321313 100%) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .5) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyButton.category-card {
+    background-color: #3a1616 !important;
+    background-image: linear-gradient(145deg, #4a1b1b 0%, #301111 100%) !important;
+    border-color: #a8853f !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .category-card h2,
+html.night-mode body.christmas-theme:not(.scheme-theme) #weeklyButton h2 {
+    color: #f6ead2 !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .category-card p {
+    color: #d9b76a !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .song-item {
+    background-color: #341515 !important;
+    background-image: linear-gradient(145deg, #421a1a 0%, #2a1010 100%) !important;
+    border: 1px solid #6f5a30 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important;
+    color: #f4ecd9 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .song-item:hover {
+    border-color: #b08c45 !important;
+    background-image: linear-gradient(145deg, #4c1e1e 0%, #321313 100%) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .45) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .song-number {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .song-title {
+    color: #f4ecd9 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .song-category {
+    background: #5c4622 !important;
+    color: #f6e9c8 !important;
+    box-shadow: inset 0 0 0 1px #8f7239 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .search-highlight {
+    background: #6a5220 !important;
+    color: #fff4d8 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .back-button {
+    background-color: #5a2020 !important;
+    background-image: linear-gradient(180deg, #662626 0%, #431717 100%) !important;
+    border: 2px solid #a8853f !important;
+    color: #f6ead2 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .4) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .back-button:hover {
+    background-image: linear-gradient(180deg, #742d2d 0%, #511c1c 100%) !important;
+    border-color: #c0964f !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .search-input {
+    background: #1b1611 !important;
+    border: 2px solid #8a6d38 !important;
+    color: #f4ecd9 !important;
+    box-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .search-input:focus {
+    border-color: #c9a45a !important;
+    box-shadow: 0 0 0 3px rgba(201, 164, 90, .22) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .search-icon {
+    color: #e0bd72 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .clear-search {
+    color: #e0bd72 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-preference {
+    background-color: rgba(255, 255, 255, .05) !important;
+    border: 2px solid #6f5a30 !important;
+    color: #d9b76a !important;
+    box-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-preference span {
+    color: #e0bd72 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-select {
+    background-color: #1b1611 !important;
+    border: 2px solid #8a6d38 !important;
+    color: #f4ecd9 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-select option {
+    background: #1b1611;
+    color: #f4ecd9;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .language-button,
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-button,
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-close {
+    background-color: #4f1c1c !important;
+    background-image: linear-gradient(145deg, #5a2020 0%, #381212 100%) !important;
+    border: 2px solid #a8853f !important;
+    color: #f6ead2 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .4) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .language-button:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-button:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-close:hover {
+    background-image: linear-gradient(145deg, #6a2626 0%, #441616 100%) !important;
+    border-color: #c0964f !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-container {
+    background: linear-gradient(180deg, #131c15 0%, #0c120d 100%) !important;
+    border: 2px solid #8a6d38 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-container::before {
+    background-image: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-container.show {
+    box-shadow: -2px 0 0 #8a6d38, -12px 0 28px rgba(0, 0, 0, .5) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-header,
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-tab-container {
+    border-bottom-color: #5c4b27 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-panel-title {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-tab {
+    color: #f4ecd9 !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-tab:hover {
+    background: rgba(232, 196, 111, .12) !important;
+    border-color: rgba(232, 196, 111, .35) !important;
+    color: #fff3d6 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .history-tab.active {
+    background: rgba(232, 196, 111, .18) !important;
+    border-color: #a8853f !important;
+    color: #f0cf78 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .clear-button {
+    background: transparent !important;
+    border: 0 !important;
+    color: #e8c46f !important;
+    box-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal {
+    background: rgba(0, 0, 0, .72) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-modal-card {
+    background-color: #2a1212 !important;
+    background-image: linear-gradient(145deg, #3a1717 0%, #250f0f 100%) !important;
+    border: 2px solid #a8853f !important;
+    color: #f4ecd9 !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .55) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #modalVersionTitle,
+html.night-mode body.christmas-theme:not(.scheme-theme) .version-modal-title {
+    color: #e8c46f !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal button,
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal .modal-version-btn {
+    background-color: #2a1212 !important;
+    background-image: linear-gradient(145deg, #3a1717 0%, #260f0f 100%) !important;
+    color: #f4ecd9 !important;
+    border: 2px solid #8a6d38 !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .35) !important;
+    text-shadow: none !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal button:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal .modal-version-btn:hover {
+    background-image: linear-gradient(145deg, #4a1c1c 0%, #321313 100%) !important;
+    border-color: #b08c45 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal button.primary-version-btn,
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal .modal-version-btn.primary-version-btn {
+    background-color: #421818 !important;
+    background-image: linear-gradient(145deg, #5c2121 0%, #3c1414 100%) !important;
+    border-color: #b08c45 !important;
+    color: #fdf1d4 !important;
+    box-shadow: 0 2px 0 #200909, 0 12px 24px rgba(0, 0, 0, .5) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal button.primary-version-btn:hover,
+html.night-mode body.christmas-theme:not(.scheme-theme) #version-modal .modal-version-btn.primary-version-btn:hover {
+    background-image: linear-gradient(145deg, #6d2727 0%, #481919 100%) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .toast-message {
+    background: #3a1b1b !important;
+    color: #f6ead2 !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45), inset 0 0 0 1px #8a6d38 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .snowflake {
+    color: #f3e2b8 !important;
+    opacity: .55 !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .night-mode-button {
+    background-color: #4f1c1c !important;
+    background-image: linear-gradient(145deg, #5a2020 0%, #381212 100%) !important;
+    border: 1px solid #a8853f !important;
+    color: #f6ead2 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .4) !important;
+}
+html.night-mode body.christmas-theme:not(.scheme-theme) .night-mode-button:hover {
+    background-image: linear-gradient(145deg, #6a2626 0%, #441616 100%) !important;
+}

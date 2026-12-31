@@ -3,6 +3,18 @@
    圣诞（新）：以圆笺为基，scheme-theme + scheme-s12 + christmas-theme，红主绿辅。
    圣诞（经典）：旧版深绿底红卡，只带 christmas-theme，不带 scheme 类。 */
 (function () {
+  /* 夜间模式：首屏前恢复，避免先闪一下日间配色；实际切换由 script.js 负责。 */
+  try {
+    var nightOn = false;
+    try { nightOn = localStorage.getItem('vp_night_mode') === '1'; } catch (e) {}
+    var root = document.documentElement;
+    root.setAttribute('data-night', nightOn ? '1' : '0');
+    if (nightOn) {
+      root.classList.add('night-mode');
+      if (document.body) document.body.classList.add('night-mode');
+    }
+  } catch (e) {}
+
   /* 老 WebView 不支持 flex gap：先做真实布局探测（必须在任何 return 之前），
      交给 theme-s12.css 的 margin 兜底。data-flex-gap 便于线上排查。 */
   try {

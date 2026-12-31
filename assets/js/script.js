@@ -1,5 +1,5 @@
 // 在文件开头定义版本号和变量
-const jsonVersion = '20261229122000';
+const jsonVersion = '20261231193000';
 /* 图片与曲目数据共用发布版本：admin 每次发布都会更新 jsonVersion，
    替换同名图片后 URL 变化，避免浏览器按 max-age 继续显示旧图 */
 window.VP_IMAGE_VERSION = jsonVersion;
@@ -61,6 +61,7 @@ const translations = {
         'preferredVersion': '优先显示：',
         'updateDate': '适用日期：',
         'clearSearch': '×',
+        'nightModeTitle': '切换夜间模式',
         
         // 乐谱查看器
         'loadingText': '加载中……',
@@ -137,6 +138,7 @@ const translations = {
         'preferredVersion': 'Preferred Version: ',
         'updateDate': 'Service Date: ',
         'clearSearch': '×',
+        'nightModeTitle': 'Toggle night mode',
         
         // 乐谱查看器
         'loadingText': 'Loading...',
@@ -431,6 +433,7 @@ const favoritesList = document.getElementById('favoritesList');
 const clearRecentlyViewed = document.getElementById('clearRecentlyViewed');
 const clearFavorites = document.getElementById('clearFavorites');
 const historyButton = document.getElementById('historyButton');
+const nightModeButton = document.getElementById('nightModeButton');
 const historyPanel = document.getElementById('historyPanel');
 const historyPanelClose = document.getElementById('historyPanelClose');
 const recentTab = document.getElementById('recentTab');
@@ -488,6 +491,69 @@ function setupHaptics() {
     }, true);
 }
 
+/* ---------- 夜间模式（右下角按钮；只在非看谱时可见可用） ---------- */
+const NIGHT_MODE_KEY = 'vp_night_mode';
+
+function nightModeEnabled() {
+    return !!(document.documentElement.classList.contains('night-mode') ||
+        document.body.classList.contains('night-mode'));
+}
+
+function updateNightModeButton() {
+    if (!nightModeButton) return;
+    const on = nightModeEnabled();
+    const title = t('nightModeTitle');
+    nightModeButton.title = title;
+    nightModeButton.setAttribute('aria-label', title);
+    nightModeButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+
+function applyNightMode(on, persist) {
+    on = !!on;
+    const root = document.documentElement;
+    const body = document.body;
+    if (on) {
+        root.classList.add('night-mode');
+        if (body) body.classList.add('night-mode');
+    } else {
+        root.classList.remove('night-mode');
+        if (body) body.classList.remove('night-mode');
+    }
+    root.setAttribute('data-night', on ? '1' : '0');
+    updateNightModeButton();
+    if (persist) {
+        try { localStorage.setItem(NIGHT_MODE_KEY, on ? '1' : '0'); } catch (e) {}
+    }
+}
+
+function scoreViewerIsOpen() {
+    return !!(viewerView && viewerView.style.display === 'flex');
+}
+
+/* 看谱时按钮不可见也不可用；关闭查看器（含淡出结束）后恢复。 */
+function syncNightModeVisibility() {
+    if (!nightModeButton) return;
+    const viewing = scoreViewerIsOpen();
+    nightModeButton.hidden = viewing;
+    if (viewing) nightModeButton.setAttribute('aria-hidden', 'true');
+    else nightModeButton.removeAttribute('aria-hidden');
+}
+
+function initNightMode() {
+    if (!nightModeButton) return;
+    let saved = false;
+    try { saved = localStorage.getItem(NIGHT_MODE_KEY) === '1'; } catch (e) {}
+    /* boot-theme.js 已在首屏前套用；这里再同步一次，保证 html/body class 与按钮状态一致 */
+    applyNightMode(saved || nightModeEnabled(), false);
+    nightModeButton.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (scoreViewerIsOpen()) return;
+        applyNightMode(!nightModeEnabled(), true);
+    });
+    syncNightModeVisibility();
+}
+
 // 初始化应用
 function initApp() {
     // 初始添加一个历史记录
@@ -499,6 +565,9 @@ function initApp() {
     // 初始化主题设置
     initTheme();
     
+    // 初始化夜间模式（按钮点击 + 持久化设置）
+    initNightMode();
+
     // 注意：initLanguage 现在会在数据加载完成后调用
     initLanguage();
     
@@ -648,6 +717,7 @@ function showViewerAnimated() {
     }
     viewerView.classList.remove('viewer-closing');
     viewerView.style.display = 'flex';
+    syncNightModeVisibility();
     viewerView.classList.remove('viewer-opening');
     if (!viewerReduceMotion()) {
         void viewerView.offsetWidth;
@@ -674,6 +744,7 @@ function hideViewerAnimated(immediate) {
         }
         viewerView.classList.remove('viewer-closing');
         viewerView.style.display = 'none';
+        syncNightModeVisibility();
         return;
     }
     if (viewerView.classList.contains('viewer-closing')) return;
@@ -682,6 +753,7 @@ function hideViewerAnimated(immediate) {
         viewerCloseTimer = 0;
         viewerView.classList.remove('viewer-closing');
         viewerView.style.display = 'none';
+        syncNightModeVisibility();
     }, 210);
 }
 
@@ -1363,6 +1435,9 @@ function applyTranslations() {
             card.textContent = t(subcategoryName, 'subCategories');
         }
     });
+
+    // 更新夜间模式按钮文案/提示
+    updateNightModeButton();
 }
 
 // 更新分类名称（在列表中和显示歌曲时）
@@ -1814,6 +1889,7 @@ if (weeklyView.style.display === 'block') {
     weeklyView.style.display = 'none';
     if (viewerWasOpen) {
         viewerView.style.display = 'flex';
+        syncNightModeVisibility();
         animateScoreSwitch(pendingScoreSwitchDir);
     } else {
         showViewerAnimated();
