@@ -985,11 +985,11 @@
     }
   },
   "weeklySongs": {
-    "updateDate": "2026/12/27",
+    "updateDate": "2027/01/03",
     "songs": [
       {
-        "category": "圣诞",
-        "id": "001"
+        "category": "进堂咏",
+        "id": "020"
       },
       {
         "category": "垂怜曲",
@@ -1001,11 +1001,11 @@
       },
       {
         "category": "福音前欢呼",
-        "id": "001"
+        "id": "003"
       },
       {
         "category": "奉献咏",
-        "id": "006"
+        "id": "001"
       },
       {
         "category": "天主经",
@@ -1014,10 +1014,6 @@
       {
         "category": "圣诞",
         "id": "006"
-      },
-      {
-        "category": "领主咏",
-        "id": "015"
       },
       {
         "category": "圣诞",
