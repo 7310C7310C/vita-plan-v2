@@ -893,13 +893,21 @@ def main() -> int:
             """() => {
                 const staticLink = '    <link rel="stylesheet" href="assets/css/theme-s12.css?v=1">';
                 const src = '<!DOCTYPE html><html><head>' + String.fromCharCode(10) + staticLink + String.fromCharCode(10) + '</head><body class="scheme-theme scheme-s12"></body></html>';
-                return {def: prepareIndexTheme(src, 'default', '9'), s12: prepareIndexTheme(src, 's12', '9')};
+                const srcHr = '<!DOCTYPE html><html><head>' + String.fromCharCode(10) + staticLink + String.fromCharCode(10) + '    <link rel="stylesheet" href="assets/css/highres.css?v=2">' + String.fromCharCode(10) + '    <link rel="stylesheet" href="assets/css/night.css?v=1">' + String.fromCharCode(10) + '</head><body class="scheme-theme scheme-s12"></body></html>';
+                const hrOut = prepareIndexTheme(srcHr, 's12', '9');
+                return {def: prepareIndexTheme(src, 'default', '9'), s12: prepareIndexTheme(src, 's12', '9'),
+                        hr: hrOut, hrOrder: hrOut.indexOf('theme-s12.css?v=9') < hrOut.indexOf('highres.css?v=2')};
             }"""
         )
         check(prepared["def"].count('theme-s12.css?v=9') == 1 and 'theme-s12.css?v=1' not in prepared["def"],
               f"default publish must keep exactly one fresh s12 link: {prepared['def']}")
         check(prepared["s12"].count('theme-s12.css?v=9') == 1 and 'theme-s12.css?v=1' not in prepared["s12"],
               f"s12 publish must keep exactly one fresh s12 link: {prepared['s12']}")
+        hr_html = prepared["hr"]
+        check(prepared["hrOrder"] and hr_html.count('theme-s12.css?v=9') == 1
+              and hr_html.count('highres.css?v=2') == 1
+              and hr_html.index('highres.css?v=2') < hr_html.index('night.css?v=1'),
+              f"publish must keep theme-s12 before highres.css (and highres before night): {hr_html}")
 
         page2.evaluate(
             """() => {

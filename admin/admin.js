@@ -398,11 +398,16 @@ function stripThemeCssLinks(html) {
 
 function prepareIndexTheme(html, theme, version) {
     /* theme-s12.css 始终加载：规则都由 body class 限定，这样任何已发布主题下
-       ?theme=s12 预览都还能用；不必再靠 document.write 条件补 CSS。 */
+       ?theme=s12 预览都还能用；不必再靠 document.write 条件补 CSS。
+       highres.css 必须排在 theme-s12.css 之后（同优先级的尺寸覆写），
+       因此有 highres 链接时插在它前面，而不是塞到 </head> 末尾。 */
     let out = stripThemeCssLinks(html);
-    out = out.replace(/<\/head>/i,
-        `    <link rel="stylesheet" href="assets/css/theme-s12.css?v=${version}">\n</head>`);
-    return out;
+    const s12 = `    <link rel="stylesheet" href="assets/css/theme-s12.css?v=${version}">`;
+    const highresRe = /^[ \t]*<link\b(?=[^>]*href="assets\/css\/highres\.css)[^>]*>[ \t]*(?:\r?\n|$)/mi;
+    if (highresRe.test(out)) {
+        return out.replace(highresRe, s12 + '\n$&');
+    }
+    return out.replace(/<\/head>/i, `${s12}\n</head>`);
 }
 
 function themeLabel(theme) {
